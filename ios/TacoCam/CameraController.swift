@@ -83,6 +83,16 @@ final class CameraController: NSObject, AVCaptureVideoDataOutputSampleBufferDele
     private var flickerTimer: DispatchSourceTimer?
     /// videoZoomFactor the running zoom glide heads for (session queue only).
     private var rampTarget: CGFloat?
+    /// Focus scans (session queue only). Continuous autofocus, once on, does not always look again when its
+    /// point moves or the lens changes, so a tap or a zoom change runs one fresh scan (.autoFocus) and then
+    /// goes back to continuous. `focusGen` cancels an older scan's watcher.
+    private var focusGen = 0
+    private var focusScanning = false
+    /// "auto" (continuous), "hold" (focus once then hold: combined back camera) or "lens" (lens position).
+    private var focusKind = "auto"
+    /// After a zoom or camera change: one fresh focus once the picture has settled; `refocusGen` cancels
+    /// an older timer, so a slider drag gets one focus at the end instead of one per step.
+    private var refocusGen = 0
 
     /// Called on the video queue for every frame.
     var onSampleBuffer: ((CMSampleBuffer) -> Void)?
@@ -356,9 +366,10 @@ final class CameraController: NSObject, AVCaptureVideoDataOutputSampleBufferDele
             do {
                 try d.lockForConfiguration()
                 if d.isFocusPointOfInterestSupported {
-                    d.focusPointOfInterest = pt
-                    if d.isFocusModeSupported(.continuousAutoFocus) { d.focusMode = .continuousAutoFocus }
-                    else if d.isFocusModeSupported(.autoFocus) { d.focusMode = .autoFocus }
+                    if !self.beginScan(d, at: pt) {
+                        d.focusPointOfInterest = pt
+                        if d.isFocusModeSupported(.continuousAutoFocus) { d.focusMode = .continuousAutoFocus }
+                    }
                 }
                 if d.isExposurePointOfInterestSupported && d.exposureMode != .custom {
                     d.exposurePointOfInterest = pt
@@ -368,6 +379,71 @@ final class CameraController: NSObject, AVCaptureVideoDataOutputSampleBufferDele
             } catch {
                 self.onEvent?("Focus point failed: \(error.localizedDescription)")
             }
+        }
+    }
+
+    /// Starts one fresh focus scan at `pt` (session queue, device locked by the caller); when it is done the
+    /// watcher goes back to continuous autofocus if Focus is still Auto. False if the camera can't scan.
+    @discardableResult
+    private func beginScan(_ d: AVCaptureDevice, at pt: CGPoint) -> Bool {
+        guard d.isFocusModeSupported(.autoFocus) else { return false }
+        if d.isFocusPointOfInterestSupported { d.focusPointOfInterest = pt }
+        d.focusMode = .autoFocus
+        focusGen += 1
+        focusScanning = true
+        watchScan(d, gen: focusGen, started: Date(), sawAdjusting: false)
+        return true
+    }
+
+    private func watchScan(_ d: AVCaptureDevice, gen: Int, started: Date, sawAdjusting: Bool) {
+        sessionQueue.asyncAfter(deadline: .now() + 0.1) { [weak self] in
+            guard let self = self, gen == self.focusGen else { return }
+            guard self.device === d else {
+                self.focusScanning = false
+                return
+            }
+            let adjusting = d.isAdjustingFocus
+            let age = Date().timeIntervalSince(started)
+            // Wait for the scan to start (up to 0.4 s) and to finish (up to 2.5 s in all).
+            if age < 2.5 && (adjusting || (!sawAdjusting && age < 0.4)) {
+                self.watchScan(d, gen: gen, started: started, sawAdjusting: sawAdjusting || adjusting)
+                return
+            }
+            self.focusScanning = false
+            guard self.focusKind == "auto", d.isFocusModeSupported(.continuousAutoFocus) else { return }
+            do {
+                try d.lockForConfiguration()
+                if d.focusMode != .continuousAutoFocus { d.focusMode = .continuousAutoFocus }
+                d.unlockForConfiguration()
+            } catch {
+                self.onEvent?("Focus failed: \(error.localizedDescription)")
+            }
+        }
+    }
+
+    /// One fresh focus on the middle of the picture after a zoom or camera change, once the zoom glide has
+    /// ended (session queue). Auto: a scan, then continuous again. Hold: focus once more and hold that, else
+    /// it would keep the focus of the lens the zoom left.
+    private func refocus(_ d: AVCaptureDevice, gen: Int) {
+        guard gen == refocusGen, device === d, session.isRunning else { return }
+        if d.isRampingVideoZoom {
+            sessionQueue.asyncAfter(deadline: .now() + 0.2) { [weak self] in self?.refocus(d, gen: gen) }
+            return
+        }
+        let center = CGPoint(x: 0.5, y: 0.5)
+        do {
+            try d.lockForConfiguration()
+            if focusKind == "auto" {
+                beginScan(d, at: center)
+            } else if focusKind == "hold" && (d.isFocusModeSupported(.autoFocus) || d.isFocusModeSupported(.locked)) {
+                focusGen += 1  // a tap's scan watcher must not turn continuous back on
+                focusScanning = false
+                if d.isFocusPointOfInterestSupported { d.focusPointOfInterest = center }
+                d.focusMode = d.isFocusModeSupported(.autoFocus) ? .autoFocus : .locked
+            }
+            d.unlockForConfiguration()
+        } catch {
+            onEvent?("Focus failed: \(error.localizedDescription)")
         }
     }
 
@@ -450,6 +526,8 @@ final class CameraController: NSObject, AVCaptureVideoDataOutputSampleBufferDele
             var vzf = CGFloat(disp / m)
             vzf = min(max(vzf, d.minAvailableVideoZoomFactor), d.maxAvailableVideoZoomFactor)
             vzf = min(max(vzf, 1.0), d.activeFormat.videoMaxZoomFactor)
+            // A new zoom (often another lens) or camera gets a fresh focus once it has settled.
+            let zoomMoved = freshDevice || abs(d.videoZoomFactor - vzf) > 0.001
             if abs(d.videoZoomFactor - vzf) > 0.001 {
                 let alreadyGoing = d.isRampingVideoZoom && rampTarget.map { abs($0 - vzf) < 0.001 } == true
                 if !alreadyGoing {
@@ -470,10 +548,16 @@ final class CameraController: NSObject, AVCaptureVideoDataOutputSampleBufferDele
             // Holds (focus once, freeze brightness / colors) wait until the glide has ended: started halfway
             // they would lock on the lens the glide is leaving. AppModel applies again when it is done.
             let gliding = glide > 0 || d.isRampingVideoZoom
+            if zoomMoved {
+                refocusGen += 1
+                let gen = refocusGen
+                sessionQueue.asyncAfter(deadline: .now() + glide + 0.35) { [weak self] in self?.refocus(d, gen: gen) }
+            }
 
             // Focus.
             if want.focusMode == "manual" && d.isLockingFocusWithCustomLensPositionSupported
                 && d.isFocusModeSupported(.locked) {
+                focusKind = "lens"
                 let pos = Float(PhoneSettings.clamp(want.focusPosition, 0, 1))
                 if d.focusMode != .locked || abs(d.lensPosition - pos) > 0.001 {
                     d.setFocusModeLocked(lensPosition: pos, completionHandler: nil)
@@ -482,8 +566,10 @@ final class CameraController: NSObject, AVCaptureVideoDataOutputSampleBufferDele
                 eff.focusPosition = Double(pos)
             } else if want.focusMode == "manual" && (d.isFocusModeSupported(.autoFocus) || d.isFocusModeSupported(.locked)) {
                 // The combined back camera (0.5x-1x) can't take a lens position: focus once on the middle of
-                // the picture, then hold it there (autoFocus locks by itself when done).
-                if d.focusMode == .continuousAutoFocus && !gliding {
+                // the picture, then hold it there (autoFocus locks by itself when done). After a zoom change
+                // refocus() focuses once more.
+                focusKind = "hold"
+                if d.focusMode == .continuousAutoFocus && !gliding && !focusScanning {
                     if d.isFocusPointOfInterestSupported { d.focusPointOfInterest = CGPoint(x: 0.5, y: 0.5) }
                     d.focusMode = d.isFocusModeSupported(.autoFocus) ? .autoFocus : .locked
                 }
@@ -491,7 +577,10 @@ final class CameraController: NSObject, AVCaptureVideoDataOutputSampleBufferDele
                 eff.focusPosition = (Double(d.lensPosition) * 1000).rounded() / 1000
             } else {
                 if want.focusMode == "manual" { errors.append("Manual focus not supported on this camera") }
-                if d.isFocusModeSupported(.continuousAutoFocus) && d.focusMode != .continuousAutoFocus {
+                focusKind = "auto"
+                // A running scan (tap or refocus) goes back to continuous by itself when it is done.
+                if !focusScanning && d.isFocusModeSupported(.continuousAutoFocus)
+                    && d.focusMode != .continuousAutoFocus {
                     d.focusMode = .continuousAutoFocus
                 }
                 eff.focusMode = "auto"
