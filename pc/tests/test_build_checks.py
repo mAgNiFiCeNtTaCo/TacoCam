@@ -141,3 +141,32 @@ def test_new_key_password_is_not_on_the_command_line(tmp_path, monkeypatch):
     assert len(password) >= 24 and password not in " ".join(seen["cmd"])
     assert "-storepass:env" in seen["cmd"] and "-keypass:env" in seen["cmd"]
     assert "TACOCAM_NEW_KEY_PASS" not in os.environ
+
+
+# --- Microsoft's C++ runtime inside the copy (2026-11-29: pyvirtualcam needs MSVCP140.dll) ---------------------
+
+def test_missing_cpp_runtime_is_found(tmp_path, monkeypatch):
+    top = tmp_path / "Taco Cam"
+    (top / "python" / "Lib" / "pkg").mkdir(parents=True)
+    (top / "python" / "vcruntime140.dll").write_bytes(b"x")
+    mod = top / "python" / "Lib" / "pkg" / "_native.pyd"
+    mod.write_bytes(b"x")
+    (top / "python" / "Lib" / "pkg" / "other.dll").write_bytes(b"x")
+    imports = {"_native.pyd": ["KERNEL32.dll", "MSVCP140.dll", "VCRUNTIME140.dll"], "other.dll": ["VCRUNTIME140.dll"]}
+    monkeypatch.setattr(bp, "pe_imports", lambda f: imports.get(Path(f).name, []))
+    assert bp.missing_cpp_runtime(top) == [(str(Path("python/Lib/pkg/_native.pyd")), "MSVCP140.dll")]
+    (top / "python" / "MSVCP140.dll").write_bytes(b"x")
+    assert bp.missing_cpp_runtime(top) == []
+
+
+def test_pe_imports_reads_a_real_module():
+    """The import table of a real Python module on this PC (the virtual camera's, when it is installed)."""
+    import importlib.util
+    spec = importlib.util.find_spec("pyvirtualcam")
+    if spec is None:
+        pytest.skip("pyvirtualcam isn't installed here")
+    mods = list(Path(spec.origin).parent.glob("_native_windows_unity_capture*.pyd"))
+    if not mods:
+        pytest.skip("no Windows module")
+    names = [n.lower() for n in bp.pe_imports(mods[0])]
+    assert "vcruntime140.dll" in names and "msvcp140.dll" in names

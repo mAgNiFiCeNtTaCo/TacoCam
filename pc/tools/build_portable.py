@@ -66,7 +66,13 @@ TK_FILES = ("_tkinter.pyd", "tcl90.dll", "tcl9tk90.dll", "libtommath.dll", "zlib
 
 # Who must have signed what, compared exactly with the O= field of the signature (a look-alike name that merely
 # contains the word does not pass; WEBCAM-20261128-03).
-SIGNERS = {"Python Software Foundation": "Python Software Foundation", "Google": "Google LLC"}
+SIGNERS = {"Python Software Foundation": "Python Software Foundation", "Google": "Google LLC",
+           "Microsoft": "Microsoft Corporation"}
+# Microsoft's C++ runtime files a bundled module may import. Python brings vcruntime140*.dll; anything else must
+# be in the copy too: Windows has it only when some program installed the Visual C++ runtime (2026-11-29:
+# pyvirtualcam, the "Taco Cam" camera, imports MSVCP140.dll, and every test here passed because this PC has it).
+CPP_RUNTIME = {"msvcp140.dll", "msvcp140_1.dll", "msvcp140_2.dll", "msvcp140_atomic_wait.dll",
+               "msvcp140_codecvt_ids.dll", "vcruntime140.dll", "vcruntime140_1.dll", "concrt140.dll", "vcomp140.dll"}
 # SHA-256 of python.org's embeddable zip, per version. A new Python on this PC: check the new zip (its python.exe
 # must be signed by the Python Software Foundation), then add its line here.
 EMBED_SHA256 = {"3.14.10": "90905e64a840557d8c1bc4f5b74db3d7ee85e3ffb217611cac1c7813acea4159"}
@@ -193,6 +199,91 @@ def files_with_builder_marks(folder, marks=None):
     return found
 
 
+def pe_imports(path):
+    """The DLL names a Windows .dll / .pyd imports (its plain import table)."""
+    import struct
+    b = Path(path).read_bytes()
+    pe = struct.unpack_from("<I", b, 0x3C)[0]
+    if b[pe:pe + 4] != b"PE\0\0":
+        return []
+    nsec, optsize = struct.unpack_from("<H", b, pe + 6)[0], struct.unpack_from("<H", b, pe + 20)[0]
+    opt = pe + 24
+    dd = opt + (112 if struct.unpack_from("<H", b, opt)[0] == 0x20B else 96)
+    imp_rva = struct.unpack_from("<I", b, dd + 8)[0]
+    if not imp_rva:
+        return []
+    secs = []
+    for i in range(nsec):
+        s = opt + optsize + i * 40
+        va, vsize, rawsize, raw = (struct.unpack_from("<I", b, s + o)[0] for o in (12, 8, 16, 20))
+        secs.append((va, max(vsize, rawsize), raw))
+
+    def off(rva):
+        for va, size, raw in secs:
+            if va <= rva < va + size:
+                return rva - va + raw
+        raise ValueError(f"{path}: address {rva:#x} outside the file")
+
+    names, q = [], off(imp_rva)
+    while struct.unpack_from("<I", b, q + 12)[0]:
+        o = off(struct.unpack_from("<I", b, q + 12)[0])
+        names.append(b[o:b.index(b"\0", o)].decode("ascii", "replace"))
+        q += 20
+    return names
+
+
+def missing_cpp_runtime(top):
+    """[(file, dll)] for every C++ runtime DLL a bundled module imports that the copy doesn't hold (next to the
+    module, or in its python folder, where Windows looks for it)."""
+    py = Path(top) / "python"
+    missing = []
+    for f in sorted(Path(top).rglob("*")):
+        if f.suffix.lower() not in (".dll", ".pyd") or not f.is_file():
+            continue
+        for name in pe_imports(f):
+            low = name.lower()
+            if low in CPP_RUNTIME and not (f.parent / name).exists() and not (py / name).exists():
+                missing.append((str(f.relative_to(top)), name))
+    return missing
+
+
+def file_version(path):
+    """Windows file version as a tuple (14, 51, 36247, 0), or None."""
+    import ctypes
+    ver = ctypes.windll.version
+    size = ver.GetFileVersionInfoSizeW(str(path), None)
+    if not size:
+        return None
+    buf = ctypes.create_string_buffer(size)
+    if not ver.GetFileVersionInfoW(str(path), 0, size, buf):
+        return None
+    ptr, n = ctypes.c_void_p(), ctypes.c_uint()
+    if not ver.VerQueryValueW(buf, "\\", ctypes.byref(ptr), ctypes.byref(n)) or not n.value:
+        return None
+    ms, ls = (ctypes.c_uint32 * 13).from_address(ptr.value)[2:4]
+    return (ms >> 16, ms & 0xFFFF, ls >> 16, ls & 0xFFFF)
+
+
+def add_cpp_runtime(top):
+    """Copy the C++ runtime DLLs the bundled modules need (and Python lacks) from this PC's System32, signed by
+    Microsoft and no newer than Python's own vcruntime140.dll (a newer MSVCP140 can need a newer vcruntime)."""
+    py = Path(top) / "python"
+    have = file_version(py / "vcruntime140.dll")
+    for _, name in missing_cpp_runtime(top):
+        if (py / name).exists():
+            continue
+        src = Path(os.environ.get("SystemRoot", r"C:\Windows")) / "System32" / name
+        if not src.is_file():
+            raise SystemExit(f"{name} is needed by the copy but isn't on this PC: install Microsoft's Visual C++ "
+                             "runtime (x64) and build again")
+        mine = file_version(src)
+        if have and mine and mine > have:
+            raise SystemExit(f"{name} on this PC ({'.'.join(map(str, mine))}) is newer than Python's vcruntime140.dll "
+                             f"({'.'.join(map(str, have))}): stopping")
+        shutil.copy2(src, py / name)
+        must_be_signed(py / name, "Microsoft")
+
+
 def must_be_clean(folder, what):
     found = files_with_builder_marks(folder)
     if found:
@@ -240,6 +331,7 @@ def build(keep_apk=False):
                     "--implementation", "cp", "--target", str(site), *pins], check=True)
     # pip's launcher programs (f2py.exe, pyav.exe ...) hold the path of this PC's Python; Taco Cam uses none
     shutil.rmtree(site / "bin", ignore_errors=True)
+    add_cpp_runtime(top)
 
     pth = next(py.glob("python3*._pth"))
     lines = [ln for ln in pth.read_text(encoding="utf-8").splitlines() if ln.strip() and not ln.startswith("#")]
@@ -275,6 +367,11 @@ def build(keep_apk=False):
         shutil.copy2(GUIDE, top / GUIDE.name)
     shutil.copy2(REPO / "LICENSE", top / "LICENSE.txt")
 
+    missing = missing_cpp_runtime(top)
+    if missing:
+        raise SystemExit("The copy lacks Microsoft C++ runtime files: "
+                         + ", ".join(f"{dll} (for {f})" for f, dll in missing[:5]))
+    log("C++ runtime: every module finds its Microsoft runtime files inside the copy")
     must_be_clean(stage, "the folder to pack")
     DIST.mkdir(exist_ok=True)
     tmp = ZIP.with_suffix(".part")
