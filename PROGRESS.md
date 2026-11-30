@@ -34,7 +34,7 @@ DirectShow camera called "Taco Cam". Used for the user's Whatnot box-break strea
 - 2026-11-28: OBS step offers NVIDIA (NVENC) or x264, with Re-apply after Whatnot's Update Profile; friend's copy rebuilt
   and re-uploaded to v1.0; README has a diagram, a zoom comparison and a picture per settings tab.
 - 2026-11-29: iPhone focus fix (fresh focus on click and after each zoom change), build 46236838944 in
-  `dist/TacoCam.ipa`, not yet installed on the phone.
+  `dist/TacoCam.ipa`, installed and confirmed working by the user (2026-11-29).
 - Open: confirm the turned preview by eye; test glide / pause reasons on the real phone; front camera /
   upright check (`docs/QA.md`); scanner card finding on a busy background (54 failed frames in Whatnot
   `data/debug` to tune against) if Test mode shows it's still unreliable.
@@ -56,7 +56,7 @@ DirectShow camera called "Taco Cam". Used for the user's Whatnot box-break strea
   it does not refocus after a zoom (continuous video AF, left as is).
 - iPhone build 46236838944 green; `dist/TacoCam.ipa` is the new build, the old one kept as
   `dist/TacoCam-before-focus-2026-11-29.ipa`. Commit e9676e4 (pushed). CONTRACT FOCUS_POINT row updated. Slop check
-  of the README lines: 0. Not installed on the phone yet: the user installs it with iloader when not live.
+  of the README lines: 0. The user installed it (iloader) and confirmed on 2026-11-29: "focus now works".
 - Resources 2026-11-29 18:34: Webcam 2 processes, CPU 66% of a core (2.1% of the PC), RAM 336 MB, disk 794 MB;
   whole PC CPU 19% of 32 threads, RAM 24.8 of 64 GB, GPU 37%.
 ### 2026-11-28: Security fixes from the audit of 2026-11-28 (seven findings, by the Security_Agent_Audit session)
