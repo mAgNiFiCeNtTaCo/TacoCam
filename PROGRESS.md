@@ -48,7 +48,9 @@ DirectShow camera called "Taco Cam". Used for the user's Whatnot box-break strea
   Samsung's caps 0.5x / 1x / 2x, script `shot_android.py` in the scratchpad), refocus after zoom in the features.
 - **TacoGuard false alarm handed over** to the Antivirus session (antivirus-71) by cross-session message: Google's
   signed AdbWinApi.dll on MalwareBazaar's list; suggested a signature check before trusting hash-list hits. Nothing
-  changed in that project from here.
+  changed in that project from here. The Antivirus session fixed it (hash-list hits alone are only suspicious,
+  validly signed files don't count) and installed it ~20:40; rescan of the current zip + installer: 0 suspicious,
+  0 malware.
 - **Missing C++ runtime** (b9d1b11), found when the user asked whether the installers bring everything: pyvirtualcam's
   `_native_windows_unity_capture` / `_native_windows_obs` import MSVCP140.dll, which the embeddable Python lacks;
   this PC has it in System32, so every test passed. On a PC without Microsoft's Visual C++ runtime, OBS would get no
