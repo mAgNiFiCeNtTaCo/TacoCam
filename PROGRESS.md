@@ -35,12 +35,32 @@ DirectShow camera called "Taco Cam". Used for the user's Whatnot box-break strea
   and re-uploaded to v1.0; README has a diagram, a zoom comparison and a picture per settings tab.
 - 2026-11-29: iPhone focus fix (fresh focus on click and after each zoom change), build 46236838944 in
   `dist/TacoCam.ipa`, installed and confirmed working by the user (2026-11-29). Same day: first real Android phone
-  (Samsung S20+) works; Android focus fix + 0.5x on Samsung; release v1.0 is now a full release. PC tests 374.
+  (Samsung S20+) works; Android focus fix + 0.5x on Samsung; release v1.0 is now a full release and brings
+  Microsoft's C++ runtime file (fresh PCs). PC tests 376.
 - Open: confirm the turned preview by eye; test glide / pause reasons on the real phone; front camera /
   upright check (`docs/QA.md`); scanner card finding on a busy background (54 failed frames in Whatnot
   `data/debug` to tune against) if Test mode shows it's still unreliable.
 
 ## Log
+### 2026-11-29 (evening): README update, TacoGuard handover, C++ runtime in the friend's copy
+- **README** (ed92014): orange "download v1.0" badge (shields.io, latest release), a "Tested on" table (iPhone 11,
+  Samsung S20+, Android 14 emulator), `docs/images/window-android.png` (pretend engine + test picture with the
+  Samsung's caps 0.5x / 1x / 2x, script `shot_android.py` in the scratchpad), refocus after zoom in the features.
+- **TacoGuard false alarm handed over** to the Antivirus session (antivirus-71) by cross-session message: Google's
+  signed AdbWinApi.dll on MalwareBazaar's list; suggested a signature check before trusting hash-list hits. Nothing
+  changed in that project from here.
+- **Missing C++ runtime** (b9d1b11), found when the user asked whether the installers bring everything: pyvirtualcam's
+  `_native_windows_unity_capture` / `_native_windows_obs` import MSVCP140.dll, which the embeddable Python lacks;
+  this PC has it in System32, so every test passed. On a PC without Microsoft's Visual C++ runtime, OBS would get no
+  Taco Cam camera. `build_portable.py` now reads every bundled .dll/.pyd's import table (`pe_imports`, stdlib),
+  copies missing runtime DLLs from System32 (`add_cpp_runtime`: signed by Microsoft, version <= Python's
+  vcruntime140, 14.51.36247.0 here) and stops if any is still missing (`missing_cpp_runtime`). Checked: the
+  unzipped copy loads msvcp140 / vcruntime140 / vcruntime140_1 from its own python folder. Unity Capture's DLLs
+  and cv2 need no runtime; numpy brings its own renamed msvcp140. Tests: test_build_checks 15.
+- **Release v1.0 re-uploaded** (user's OK): zip 9b3bdf7b..., installer 19e7db9d..., notes list the fix. VirusTotal
+  was run on the previous files (0/63, 0/65); the new ones differ by the Microsoft-signed MSVCP140.dll.
+- What a friend still installs: OBS Studio (guide step 1); Samsung's USB driver only if Windows doesn't.
+
 ### 2026-11-29: First real Android phone (Samsung S20+), Android focus + 0.5x, release v1.0 final
 - **Real phone test** (user's Samsung Galaxy SM-G986U = S20+ 5G, Android 13), test copy `build/friend-test/`, the
   user's own window closed for it, Get started step 3 (OBS) skipped. Works: 1080p H.264, in 29-30 / out 30 fps,

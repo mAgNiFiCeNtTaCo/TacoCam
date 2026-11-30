@@ -409,6 +409,30 @@
         "A USB cable that charges and pushes files can still drop phone->PC traffic: test adb pull, not only push.",
         "Inno Setup: MsgBox ignores /SUPPRESSMSGBOXES; use SuppressibleMsgBox in code that runs in silent installs."
       ]
+    },
+    {
+      "date": "2026-11-29",
+      "title": "README update, TacoGuard handover, C++ runtime in the friend's copy",
+      "summary": "README got a download badge, tested-phones table and an Android picture; the friend's copy now brings the MSVCP140.dll the virtual camera needs, and v1.0 was re-uploaded.",
+      "stages": [
+        {
+          "kind": "solo",
+          "sessions": [
+            {
+              "id": "d8f52793",
+              "role": "Webcam session",
+              "start": "2026-11-29T19:55",
+              "end": "2026-11-29T20:25",
+              "did": "README visuals, handover message to antivirus-71, C++ runtime check + bundling, release re-upload",
+              "outcome": "done",
+              "files": 4
+            }
+          ]
+        }
+      ],
+      "lessons": [
+        "A bundled Python app can pass every test on the build PC and still miss MSVCP140.dll on a fresh PC: check the import tables, not only a test run."
+      ]
     }
   ]
 }

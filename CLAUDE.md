@@ -77,6 +77,9 @@ explain in plain words and finish jobs end to end.
   own camera: `pickWide()` switches below 1x. If the phone flaps or drops right after connecting: another
   program's adb (Iriun Webcam) or the cable (`adb pull` of a big file shows it); adb log in `%TEMP%\adb*.log`.
   Inno: code that runs in silent installs uses SuppressibleMsgBox (MsgBox ignores /SUPPRESSMSGBOXES).
+- The friend's copy must carry every Microsoft C++ runtime DLL its modules import (pyvirtualcam needs MSVCP140.dll):
+  `build_portable.add_cpp_runtime` / `missing_cpp_runtime` read the import tables; tests on this PC can't show a
+  gap because System32 has the runtime.
 - No Android emulator on this PC (no hardware acceleration): the end-to-end test runs only on GitHub. Gradle: call
   `android\gradlew.bat` by full path (NoDefaultCurrentDirectoryInExePath). Embeddable Python's `_tkinter` also needs
   `libtommath.dll` + `zlib1.dll`. Defender is off here, so the zip can't be virus-scanned locally.
