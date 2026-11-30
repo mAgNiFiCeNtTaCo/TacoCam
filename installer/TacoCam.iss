@@ -110,9 +110,10 @@ begin
   Result := True;
   if (CurPageID = wpSelectDir) and FolderIsInUse(WizardDirValue) then
   begin
-    MsgBox('That folder already has other files in it.' + #13#10 + #13#10 +
+    { Also called in a silent install, so the box must obey /SUPPRESSMSGBOXES (the build's test). }
+    SuppressibleMsgBox('That folder already has other files in it.' + #13#10 + #13#10 +
       'Pick an empty folder, or a new one such as "' + AddBackslash(WizardDirValue) + 'Taco Cam".',
-      mbError, MB_OK);
+      mbError, MB_OK, IDOK);
     Result := False;
   end;
 end;
