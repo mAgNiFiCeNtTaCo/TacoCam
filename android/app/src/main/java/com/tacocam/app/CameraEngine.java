@@ -60,6 +60,11 @@ final class CameraEngine {
     private final Executor executor;
 
     private final String backId, frontId;
+    // A back ultra-wide that the phone gives only as a camera of its own (Samsung: the combined back camera starts
+    // at 1x). Below 1x Taco Cam switches to it (a short pause; no glide across). wideScale = its view in the main
+    // camera's zoom units (about 0.5), from both lenses' focal length and sensor size.
+    private final String backWideId;
+    private final float wideScale;
     private final JSONObject caps;                 // {"back": {...}, "front": {...}} (CONTRACT section 5 cameras)
 
     private CameraDevice device;
@@ -92,6 +97,9 @@ final class CameraEngine {
         String[] ids = pickCameras();
         backId = ids[0];
         frontId = ids[1];
+        Object[] wide = pickWide(backId);
+        backWideId = (String) wide[0];
+        wideScale = (Float) wide[1];
         caps = new JSONObject();
         try {
             caps.put("back", capsFor(backId, true));
@@ -162,7 +170,7 @@ final class CameraEngine {
             Rect array = ch.get(CameraCharacteristics.SENSOR_INFO_ACTIVE_ARRAY_SIZE);
             if (array == null) return;
             // the visible picture: the zoomed centre of the active array, cropped to the stream's 16:9
-            float z = Math.max(zoomNow, 1f);
+            float z = Math.max(ratio(zoomNow), 1f);
             float cw = array.width() / z, chh = array.height() / z;
             float sh = Math.min(chh, cw * 9f / 16f);
             float left = array.left + (array.width() - cw) / 2f, top = array.top + (array.height() - sh) / 2f;
@@ -192,7 +200,10 @@ final class CameraEngine {
     /** After a zoom change (often another lens): one scan on the middle once the glide has ended. */
     private final Runnable refocus = new Runnable() {
         @Override public void run() {
-            if (session == null) return;
+            if (session == null) {
+                if (running) handler.postDelayed(this, 200);
+                return;
+            }
             if (Math.abs(zoomNow - zoomTarget) > 1e-4) {
                 handler.postDelayed(this, 200);
                 return;
@@ -247,7 +258,8 @@ final class CameraEngine {
 
     private void rebuild() {
         if (want == null) return;
-        String id = "front".equals(want.optString("camera")) ? frontId : backId;
+        String id = "front".equals(want.optString("camera")) ? frontId
+                : wantsWide((float) want.optDouble("zoom", 1.0)) ? backWideId : backId;
         if (id == null) id = backId != null ? backId : frontId;
         if (id == null) {
             listener.onCameraState("This phone has no camera Taco Cam can use", null);
@@ -384,6 +396,12 @@ final class CameraEngine {
         zoomTarget = target;
         glideSeconds = want.optDouble("zoom_glide_s", 0.0);
         scheduleRefocus(Math.max(glideSeconds, 0));
+        if (!"front".equals(want.optString("camera")) && wantsWide(target) != onWide()) {
+            handler.removeCallbacks(glideStep);
+            zoomNow = target;
+            rebuild();              // the other lens: onConfigured starts it at the target zoom
+            return;
+        }
         if (glideSeconds <= 0.01) {
             zoomNow = target;
             return;
@@ -418,7 +436,7 @@ final class CameraEngine {
             Range<Integer> range = bestFpsRange(ch, fps);
             if (range != null) b.set(CaptureRequest.CONTROL_AE_TARGET_FPS_RANGE, range);
             b.set(CaptureRequest.CONTROL_MODE, CameraMetadata.CONTROL_MODE_AUTO);
-            b.set(CaptureRequest.CONTROL_ZOOM_RATIO, zoomNow);
+            b.set(CaptureRequest.CONTROL_ZOOM_RATIO, ratio(zoomNow));
 
             JSONObject focus = want.optJSONObject("focus");
             boolean holdFocus = focus != null && "manual".equals(focus.optString("mode"));
@@ -530,6 +548,67 @@ final class CameraEngine {
         return false;
     }
 
+    private boolean onWide() {
+        return backWideId != null && backWideId.equals(deviceId);
+    }
+
+    /** True when zoom z (display units) belongs on the separate ultra-wide, and it can film what is wanted. */
+    private boolean wantsWide(float z) {
+        if (backWideId == null || z >= 0.999f || want == null) return false;
+        CameraCharacteristics ch = chars(backWideId);
+        int[] wh = sizeOf(want.optString("resolution", "1080p"));
+        StreamConfigurationMap map = ch == null ? null : ch.get(CameraCharacteristics.SCALER_STREAM_CONFIGURATION_MAP);
+        if (map == null) return false;
+        boolean size = false;
+        for (Size s : map.getOutputSizes(MediaCodec.class)) if (s.getWidth() == wh[0] && s.getHeight() == wh[1]) size = true;
+        return size && bestFpsRange(ch, want.optInt("fps", 30)) != null;
+    }
+
+    /** CONTROL_ZOOM_RATIO for display zoom z on the camera that is open. */
+    private float ratio(float z) {
+        CameraCharacteristics ch = chars(deviceId);
+        Range<Float> r = ch == null ? null : ch.get(CameraCharacteristics.CONTROL_ZOOM_RATIO_RANGE);
+        float v = onWide() ? z / wideScale : z;
+        return r == null ? Math.max(v, 1f) : r.clamp(v);
+    }
+
+    /** 35 mm-like view of a camera: focal length / sensor diagonal (smaller = wider). 0 when unknown. */
+    private static float view(CameraCharacteristics ch) {
+        float[] f = ch == null ? null : ch.get(CameraCharacteristics.LENS_INFO_AVAILABLE_FOCAL_LENGTHS);
+        android.util.SizeF s = ch == null ? null : ch.get(CameraCharacteristics.SENSOR_INFO_PHYSICAL_SIZE);
+        if (f == null || f.length == 0 || s == null) return 0f;
+        double diag = Math.hypot(s.getWidth(), s.getHeight());
+        return diag > 0 ? (float) (f[0] / diag) : 0f;
+    }
+
+    /** [ultra-wide id or null, its scale]: only when the main back camera can't zoom below 1x by itself. */
+    private Object[] pickWide(String main) {
+        CameraCharacteristics mc = chars(main);
+        Range<Float> mz = mc == null ? null : mc.get(CameraCharacteristics.CONTROL_ZOOM_RATIO_RANGE);
+        float mainView = view(mc);
+        if (mc == null || mainView <= 0 || (mz != null && mz.getLower() < 0.95f)) return new Object[] {null, 1f};
+        String best = null;
+        float bestScale = 1f;
+        try {
+            for (String id : mgr.getCameraIdList()) {
+                if (id.equals(main)) continue;
+                CameraCharacteristics ch = mgr.getCameraCharacteristics(id);
+                Integer facing = ch.get(CameraCharacteristics.LENS_FACING);
+                if (facing == null || facing != CameraMetadata.LENS_FACING_BACK) continue;
+                if (!has(ch, CameraCharacteristics.REQUEST_AVAILABLE_CAPABILITIES,
+                        CameraMetadata.REQUEST_AVAILABLE_CAPABILITIES_BACKWARD_COMPATIBLE)) continue;
+                float scale = view(ch) / mainView;
+                if (scale >= 0.3f && scale < 0.8f && scale < bestScale) {
+                    best = id;
+                    bestScale = scale;
+                }
+            }
+        } catch (CameraAccessException e) {
+            Log.w(TAG, "wide camera: " + e);
+        }
+        return new Object[] {best, best == null ? 1f : Math.round(bestScale * 10f) / 10f};
+    }
+
     /** [back id, front id]: per side the camera that zooms out furthest (the one holding the ultra-wide). */
     private String[] pickCameras() {
         String back = null, front = null;
@@ -579,6 +658,7 @@ final class CameraEngine {
         c.put("name", back ? "Back camera" : "Front camera");
         Range<Float> z = ch == null ? null : ch.get(CameraCharacteristics.CONTROL_ZOOM_RATIO_RANGE);
         float min = z == null ? 1f : z.getLower(), max = z == null ? 1f : z.getUpper();
+        if (back && backWideId != null) min = Math.min(min, wideScale);
         c.put("min_zoom", round(min));
         c.put("max_zoom", round(max));
         JSONArray lenses = new JSONArray();
