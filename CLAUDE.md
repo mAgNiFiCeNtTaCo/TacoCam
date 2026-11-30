@@ -35,7 +35,8 @@ explain in plain words and finish jobs end to end.
   a window from its button or when OBS starts streaming (`pc.check_on_live`) and beeps if the picture stops live.
 - `pc/tools/fake_phone.py`: test iPhone on 127.0.0.1:47777 (`code=` for a phone with Wi-Fi pairing on). `pc/vcam/`:
   Unity Capture DLLs + admin install scripts (copy to Program Files, SHA-256 check, register from there).
-- `dist/TacoCam.ipa` (gitignored; `TacoCam-old-before-2026-11-11.ipa` = last build before pairing), `settings.json` (gitignored, written by the window), `taco-cam.log`.
+- `dist/TacoCam.ipa` (gitignored; `TacoCam-old-before-2026-11-11.ipa` = last build before pairing,
+  `TacoCam-before-focus-2026-11-29.ipa` = last build before the focus fix), `settings.json` (gitignored, written by the window), `taco-cam.log`.
 
 ## Commands
 - Run: `Taco Cam.bat` (or `Taco Cam (console).bat`), or the Desktop/Start menu shortcuts made by
@@ -80,6 +81,9 @@ explain in plain words and finish jobs end to end.
   must never talk to the real OBS: conftest swaps app.ObsFollower for QuietObs.
 - The iPhone back camera is a virtual device (Dual Wide / Triple): no lens position, custom ISO/shutter,
   custom white-balance gains or anti-flicker. "manual" there means hold (CONTRACT section 5 caps flags).
+- Focus on iOS: a click or zoom change needs one `.autoFocus` scan then continuous (`beginScan` / `refocus` in
+  `CameraController.swift`); re-setting continuous with a new point often starts no search. The iPhone 11's
+  0.5x lens has no autofocus at all.
 - The `gh` token needs the `workflow` scope to push `.github/workflows/*`.
 - 4K output (2160x3840) is too slow in Python at 60 fps (~30 ms/frame); 1080p output is fine.
 - iOS stops the camera in the background: the phone app must stay open on screen (Dim mode saves battery).

@@ -4,7 +4,7 @@ Taco Cam: our own iPhone-as-USB-webcam app (what Iriun Webcam does, every featur
 zoom-out). An iPhone app sends H.264/HEVC over the USB cable; a PC window shows it and feeds OBS through a
 DirectShow camera called "Taco Cam". Used for the user's Whatnot box-break stream.
 
-## Where it stands (2026-11-28)
+## Where it stands (2026-11-29)
 - **In use**: iPhone 11 (iOS 27.0.1) over USB into OBS (Whatnot scene) and into the Whatnot card scanner.
 - iPhone app: GitHub Actions build (last green run 40258964830), `dist/TacoCam.ipa` (gitignored) installed with
   **iloader**; reinstalled 2026-11-08, so 7 days runs to ~2026-11-15 (bottom bar shows the date, orange 2 days
@@ -33,11 +33,32 @@ DirectShow camera called "Taco Cam". Used for the user's Whatnot box-break strea
   old commits (awaiting reply). PC tests 354.
 - 2026-11-28: OBS step offers NVIDIA (NVENC) or x264, with Re-apply after Whatnot's Update Profile; friend's copy rebuilt
   and re-uploaded to v1.0; README has a diagram, a zoom comparison and a picture per settings tab.
+- 2026-11-29: iPhone focus fix (fresh focus on click and after each zoom change), build 46236838944 in
+  `dist/TacoCam.ipa`, not yet installed on the phone.
 - Open: confirm the turned preview by eye; test glide / pause reasons on the real phone; front camera /
   upright check (`docs/QA.md`); scanner card finding on a busy background (54 failed frames in Whatnot
   `data/debug` to tune against) if Test mode shows it's still unreliable.
 
 ## Log
+### 2026-11-29: iPhone focus fix (fresh focus on click and after each zoom change)
+- User: "webcam sometimes has issues focusing, sometimes it takes a bit for focus to work and sometimes it doesnt
+  work at all". Both presets use Focus Auto (checked in settings.json), phone is the iPhone 11.
+- **Cause 1, click did nothing**: `CameraController.focus(at:)` set the point and `.continuousAutoFocus`; when
+  continuous is already on that often starts no new search. Now a click runs one `.autoFocus` scan at the point
+  (`beginScan`), a watcher (`watchScan`, 0.1 s steps, waits for `isAdjustingFocus` up to 2.5 s) puts continuous
+  back on when it is done, if Focus is still Auto. `applyNow` leaves a running scan alone (`focusScanning`).
+- **Cause 2, slow after a zoom change** (Wide Table 0.5x -> Close UP 1.3x moves to the other lens): `refocus()` runs
+  one scan on the middle after every zoom or camera change, glide + 0.35 s later (waits while the zoom still
+  ramps; `refocusGen` makes a slider drag focus once at the end). With focus held (Manual on the combined camera)
+  it focuses once more and holds that; before, it kept the focus of the lens it left.
+- Not fixable: the iPhone 11's 0.5x (ultra-wide) lens has no autofocus, so close things stay soft at 0.5x. Said in
+  the README (click line) and to the user. Android untouched: it already triggers AF on a click (AF_TRIGGER_START);
+  it does not refocus after a zoom (continuous video AF, left as is).
+- iPhone build 46236838944 green; `dist/TacoCam.ipa` is the new build, the old one kept as
+  `dist/TacoCam-before-focus-2026-11-29.ipa`. Commit e9676e4 (pushed). CONTRACT FOCUS_POINT row updated. Slop check
+  of the README lines: 0. Not installed on the phone yet: the user installs it with iloader when not live.
+- Resources 2026-11-29 18:34: Webcam 2 processes, CPU 66% of a core (2.1% of the PC), RAM 336 MB, disk 794 MB;
+  whole PC CPU 19% of 32 threads, RAM 24.8 of 64 GB, GPU 37%.
 ### 2026-11-28: Security fixes from the audit of 2026-11-28 (seven findings, by the Security_Agent_Audit session)
 Owner: "fix webcam". Report: `Security_Agent_Audit/reports/2026-11-28-Webcam-2.md` (5 low, 2 info).
 - **-01, the builder's Windows user name inside the zip and the installer** (584 files of release v1.0: pip's

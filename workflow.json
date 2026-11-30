@@ -360,6 +360,30 @@
         "Screen grabs catch whatever window is on top: capture a window's own pixels with PrintWindow.",
         "OBS Simple output mode has no NVENC keyframe setting; Whatnot's profile needs Advanced for NVENC."
       ]
+    },
+    {
+      "date": "2026-11-29",
+      "title": "iPhone focus fix (fresh focus on click and after each zoom change)",
+      "summary": "The user's focus complaint traced to continuous autofocus not searching again; the iPhone app now runs one focus scan on a click and after each zoom change.",
+      "stages": [
+        {
+          "kind": "solo",
+          "sessions": [
+            {
+              "id": "d8f52793",
+              "role": "Webcam session",
+              "start": "2026-11-29T07:00",
+              "end": "2026-11-29T18:35",
+              "did": "focus scan on click + refocus after zoom (CameraController.swift), README/CONTRACT, iPhone build",
+              "outcome": "done",
+              "files": 3
+            }
+          ]
+        }
+      ],
+      "lessons": [
+        "iOS: setting continuousAutoFocus again with a new point often starts no new search; tap-to-focus needs one .autoFocus scan, then continuous."
+      ]
     }
   ]
 }
