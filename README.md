@@ -128,7 +128,7 @@ you not to press OBS's button.
 
 **Left:** the live picture (exactly what OBS gets).
 
-- **Click** the picture to focus on that spot (a small orange square shows where). An iPhone also focuses on the
+- **Click** the picture to focus on that spot (a small orange square shows where). The phone also focuses on the
   middle again by itself after each zoom change. Some 0.5x lenses can't focus at all (the iPhone 11's can't): at 0.5x,
   things very close to the phone stay soft. Zoom in a little (1x or more) for close-ups.
 - **Mouse wheel** on the picture zooms.

@@ -76,6 +76,12 @@ final class CameraEngine {
     private MeteringRectangle[] focusRegion;
     private long focusUntil;
     private boolean triggerAf;
+    // One focus scan (a click, or after a zoom change): AF mode AUTO + a trigger, then back to continuous when
+    // the scan has locked. A trigger in CONTINUOUS_VIDEO would lock the lens at once, wherever it is, until a
+    // cancel, so a click used to freeze the focus.
+    private boolean scanning;
+    private boolean scanSawActive;
+    private long scanStart;
 
     CameraEngine(Context ctx, Listener listener) {
         this.mgr = (CameraManager) ctx.getSystemService(Context.CAMERA_SERVICE);
@@ -166,9 +172,39 @@ final class CameraEngine {
             area.intersect(array);
             focusRegion = new MeteringRectangle[] {new MeteringRectangle(area, MeteringRectangle.METERING_WEIGHT_MAX - 1)};
             focusUntil = System.currentTimeMillis() + 10_000;
-            triggerAf = true;
-            updateRequest();
+            startScan();
         });
+    }
+
+    /** One fresh focus scan (handler thread); liveCallback ends it. */
+    private void startScan() {
+        if (!has(chars(deviceId), CameraCharacteristics.CONTROL_AF_AVAILABLE_MODES, CameraMetadata.CONTROL_AF_MODE_AUTO)) {
+            updateRequest();
+            return;
+        }
+        scanning = true;
+        scanSawActive = false;
+        scanStart = System.currentTimeMillis();
+        triggerAf = true;
+        updateRequest();
+    }
+
+    /** After a zoom change (often another lens): one scan on the middle once the glide has ended. */
+    private final Runnable refocus = new Runnable() {
+        @Override public void run() {
+            if (session == null) return;
+            if (Math.abs(zoomNow - zoomTarget) > 1e-4) {
+                handler.postDelayed(this, 200);
+                return;
+            }
+            focusRegion = null;
+            startScan();
+        }
+    };
+
+    private void scheduleRefocus(double afterSeconds) {
+        handler.removeCallbacks(refocus);
+        handler.postDelayed(refocus, Math.round(afterSeconds * 1000) + 350);
     }
 
     void requestKeyframe() {
@@ -347,6 +383,7 @@ final class CameraEngine {
         if (Math.abs(target - zoomTarget) < 1e-4) return;
         zoomTarget = target;
         glideSeconds = want.optDouble("zoom_glide_s", 0.0);
+        scheduleRefocus(Math.max(glideSeconds, 0));
         if (glideSeconds <= 0.01) {
             zoomNow = target;
             return;
@@ -386,7 +423,7 @@ final class CameraEngine {
             JSONObject focus = want.optJSONObject("focus");
             boolean holdFocus = focus != null && "manual".equals(focus.optString("mode"));
             boolean regions = focusRegion != null && System.currentTimeMillis() < focusUntil;
-            if (holdFocus) {
+            if (holdFocus || scanning) {
                 b.set(CaptureRequest.CONTROL_AF_MODE, CameraMetadata.CONTROL_AF_MODE_AUTO);
             } else if (has(ch, CameraCharacteristics.CONTROL_AF_AVAILABLE_MODES,
                     CameraMetadata.CONTROL_AF_MODE_CONTINUOUS_VIDEO)) {
@@ -435,9 +472,25 @@ final class CameraEngine {
     private boolean heldFocus;
     private long lastLive;
 
+    /** Ends a scan once the lens has locked (or after 2.5 s); with Focus on Auto, continuous comes back. */
+    private void watchScan(TotalCaptureResult res, long now) {
+        Integer af = res.get(CaptureResult.CONTROL_AF_STATE);
+        if (af != null && af == CaptureResult.CONTROL_AF_STATE_ACTIVE_SCAN) scanSawActive = true;
+        boolean locked = af != null && (af == CaptureResult.CONTROL_AF_STATE_FOCUSED_LOCKED
+                || af == CaptureResult.CONTROL_AF_STATE_NOT_FOCUSED_LOCKED);
+        long age = now - scanStart;
+        // A lock seen before the scan started is the old one: wait for the scan, or 0.4 s.
+        if (!(locked && (scanSawActive || age > 400)) && age < 2500) return;
+        scanning = false;
+        JSONObject focus = want == null ? null : want.optJSONObject("focus");
+        if (focus != null && "manual".equals(focus.optString("mode"))) return;  // held: stay on the scan's result
+        updateRequest();  // continuous again (a mode change unlocks the lens)
+    }
+
     private final CameraCaptureSession.CaptureCallback liveCallback = new CameraCaptureSession.CaptureCallback() {
         @Override public void onCaptureCompleted(CameraCaptureSession s, CaptureRequest r, TotalCaptureResult res) {
             long now = System.currentTimeMillis();
+            if (scanning) watchScan(res, now);
             if (now - lastLive < 1000) return;
             lastLive = now;
             try {

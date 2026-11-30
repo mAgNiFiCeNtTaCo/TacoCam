@@ -88,7 +88,7 @@ N must be 1..16_777_216; anything else = protocol error, drop the connection.
 | 0x02 | SET | PC->phone | UTF-8 JSON: partial settings (section 4) |
 | 0x03 | STATE | phone->PC | UTF-8 JSON: full state (section 5) |
 | 0x04 | KEYFRAME | PC->phone | empty: send an IDR frame now |
-| 0x05 | FOCUS_POINT | PC->phone | UTF-8 JSON `{"x":0..1,"y":0..1}` in SENSOR frame coords (as sent, before any PC rotation/mirror); focus + exposure point of interest: one focus scan there right away, then continuous auto around it. (Since 2026-11-29 the iPhone also runs one scan on the middle after every zoom or camera change, once a glide has ended; with focus held it focuses once more and holds that.) |
+| 0x05 | FOCUS_POINT | PC->phone | UTF-8 JSON `{"x":0..1,"y":0..1}` in SENSOR frame coords (as sent, before any PC rotation/mirror); focus + exposure point of interest: one focus scan there right away, then continuous auto around it. (Since 2026-11-29 both phone apps also run one scan on the middle after every zoom or camera change, once a glide has ended; with focus held it focuses once more and holds that.) |
 | 0x06 | AUTH | both | UTF-8 JSON, Wi-Fi pairing only (added 2026-11-11, see **Pairing**). Never sent over USB |
 | 0x10 | VIDEO | phone->PC | `u8 flags` + `u64 big-endian pts_us` + Annex-B bitstream (00 00 00 01 start codes) |
 | 0x20 | PING | PC->phone | any bytes; phone answers PONG with the same bytes |
