@@ -384,6 +384,31 @@
       "lessons": [
         "iOS: setting continuousAutoFocus again with a new point often starts no new search; tap-to-focus needs one .autoFocus scan, then continuous."
       ]
+    },
+    {
+      "date": "2026-11-29",
+      "title": "First real Android phone (Samsung S20+), Android focus + 0.5x, release v1.0 final",
+      "summary": "The Android app ran on a real phone for the first time after a bad cable and Iriun's adb were found; Android got the focus fix and 0.5x on Samsung, and v1.0 became a full release.",
+      "stages": [
+        {
+          "kind": "solo",
+          "sessions": [
+            {
+              "id": "d8f52793",
+              "role": "Webcam session",
+              "start": "2026-11-29T18:40",
+              "end": "2026-11-29T19:50",
+              "did": "Android focus + refocus, 0.5x ultra-wide switch, adb/cable warnings, installer popup fix, Samsung test, release upload",
+              "outcome": "done",
+              "files": 9
+            }
+          ]
+        }
+      ],
+      "lessons": [
+        "A USB cable that charges and pushes files can still drop phone->PC traffic: test adb pull, not only push.",
+        "Inno Setup: MsgBox ignores /SUPPRESSMSGBOXES; use SuppressibleMsgBox in code that runs in silent installs."
+      ]
     }
   ]
 }

@@ -34,12 +34,45 @@ DirectShow camera called "Taco Cam". Used for the user's Whatnot box-break strea
 - 2026-11-28: OBS step offers NVIDIA (NVENC) or x264, with Re-apply after Whatnot's Update Profile; friend's copy rebuilt
   and re-uploaded to v1.0; README has a diagram, a zoom comparison and a picture per settings tab.
 - 2026-11-29: iPhone focus fix (fresh focus on click and after each zoom change), build 46236838944 in
-  `dist/TacoCam.ipa`, installed and confirmed working by the user (2026-11-29).
+  `dist/TacoCam.ipa`, installed and confirmed working by the user (2026-11-29). Same day: first real Android phone
+  (Samsung S20+) works; Android focus fix + 0.5x on Samsung; release v1.0 is now a full release. PC tests 374.
 - Open: confirm the turned preview by eye; test glide / pause reasons on the real phone; front camera /
   upright check (`docs/QA.md`); scanner card finding on a busy background (54 failed frames in Whatnot
   `data/debug` to tune against) if Test mode shows it's still unreliable.
 
 ## Log
+### 2026-11-29: First real Android phone (Samsung S20+), Android focus + 0.5x, release v1.0 final
+- **Real phone test** (user's Samsung Galaxy SM-G986U = S20+ 5G, Android 13), test copy `build/friend-test/`, the
+  user's own window closed for it, Get started step 3 (OBS) skipped. Works: 1080p H.264, in 29-30 / out 30 fps,
+  6.5-15.8 Mbps, RTT 2-3 ms, 0 dropped. The app installed itself over USB.
+- **What got in the way first** (an hour): (1) Iriun Webcam was running its own older adb
+  (`C:\Program Files (x86)\Iriun Webcam\adb.exe`); two adb versions shut each other's server down, so the phone
+  flapped in `adb devices`. The user quit Iriun (left closed). (2) The real cause of the drops: the cable. Each
+  session ended 20-30 ms after HELLO with adb "AdbUsbConnection: terminated (data) / read failed". An 80 MB
+  `adb push` worked (29.8 MB/s), `adb pull` killed the link, so phone->PC traffic broke it. A back port gave
+  "Device Descriptor Request Failed" (VID_0000 PID_0002). Another cable, back on the same Genesys USB 2.0 hub:
+  push 84 MB/s, pull 101 MB/s, stable. adb's own log: `%TEMP%\adb*.log`.
+- **Android focus** (fd1ece6): a click sent AF_TRIGGER_START in CONTINUOUS_VIDEO, which locks the lens at once
+  until a cancel, so a click froze the focus. Now: AF mode AUTO + trigger (one scan), `watchScan` in liveCallback
+  goes back to continuous once AF_STATE is locked (after an ACTIVE_SCAN or 0.4 s; 2.5 s cap); hold stays locked.
+  After each zoom change `refocus` (glide + 0.35 s, debounced) scans the middle. The user confirmed on the Samsung.
+- **0.5x on Samsung** (b8036b1, user chose it): every logical back camera has zoom range 1-8 and the 2.2 mm
+  ultra-wide is camera id 2. `pickWide()` takes a back camera whose view (focal / sensor diagonal) is 0.3-0.8 of
+  the main one when the main can't go below 1x; caps min_zoom = its scale (0.5); a zoom across 1x reopens the
+  camera (about 1 s pause); only when the ultra-wide does the chosen resolution + fps. The user checked 0.5/1/2x.
+- **PC warnings** (036d751): `adb.other_adb_programs()` (Toolhelp process list, identical adb copies skipped by
+  SHA-256) -> "quit Iriun Webcam ... then unplug the phone and plug it in again"; 3 Android sessions in a row under
+  3 s -> "try another USB cable ... not through a hub". Guide + README troubleshooting. Tests 374.
+- **Installer popup during builds** (4158ec7, the user saw it several times): `NextButtonClick` also runs in a
+  silent install and a plain MsgBox ignores /SUPPRESSMSGBOXES, so the build's used-folder refusal test showed
+  "That folder already has other files in it" and waited for a click. Now SuppressibleMsgBox; test 17 s.
+- **The user's settings**: their `settings.json` through the new `settings.sanitize`: identical (both presets,
+  usb, encoder auto). Their window restarted on the new code at 19:44 (iPhone mode).
+- **Release v1.0** (user's OK): zip c4e4f259... and installer dc8cbcb2... uploaded with `--clobber`, title "Taco Cam
+  1.0 for Android", pre-release label removed, notes list the 2026-11-29 changes and the Samsung test (slop 0).
+  GitHub Android CI green for fd1ece6 and b8036b1.
+- Resources 2026-11-29 19:49: Webcam 2 processes, CPU 159% of a core (5.0% of the PC), RAM 327 MB, disk 788 MB;
+  whole PC CPU 25% of 32 threads, RAM 24.9 of 64 GB, GPU 38%.
 ### 2026-11-29: iPhone focus fix (fresh focus on click and after each zoom change)
 - User: "webcam sometimes has issues focusing, sometimes it takes a bit for focus to work and sometimes it doesnt
   work at all". Both presets use Focus Auto (checked in settings.json), phone is the iPhone 11.

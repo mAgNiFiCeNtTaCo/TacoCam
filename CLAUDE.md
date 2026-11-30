@@ -73,6 +73,10 @@ explain in plain words and finish jobs end to end.
   folder (`must_be_clean`); pip runs with `--no-compile` there. In that copy Python's compiled files go to
   `<Taco Cam>\tacocam-cache` (`pc/tacocam/__init__.py`), so the uninstaller never deletes `pc` or `python` whole.
   A new Python version on this PC needs its checksum in `EMBED_SHA256` before the build runs.
+- Real Android test phone: the user's Samsung S20+ (Android 13, 2026-11-29). Samsung keeps the ultra-wide as its
+  own camera: `pickWide()` switches below 1x. If the phone flaps or drops right after connecting: another
+  program's adb (Iriun Webcam) or the cable (`adb pull` of a big file shows it); adb log in `%TEMP%\adb*.log`.
+  Inno: code that runs in silent installs uses SuppressibleMsgBox (MsgBox ignores /SUPPRESSMSGBOXES).
 - No Android emulator on this PC (no hardware acceleration): the end-to-end test runs only on GitHub. Gradle: call
   `android\gradlew.bat` by full path (NoDefaultCurrentDirectoryInExePath). Embeddable Python's `_tkinter` also needs
   `libtommath.dll` + `zlib1.dll`. Defender is off here, so the zip can't be virus-scanned locally.
