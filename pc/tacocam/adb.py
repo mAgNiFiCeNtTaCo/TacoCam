@@ -27,6 +27,96 @@ class AdbError(Exception):
     """adb is missing or a command failed; the text is meant for the user."""
 
 
+def _running_adb_paths():
+    """Full paths of every adb.exe running on this PC (tests replace this one)."""
+    return _list_adb_paths()
+
+
+def _list_adb_paths():
+    """Full paths of every adb.exe running on this PC (Windows only; [] elsewhere or when it can't be read)."""
+    if os.name != "nt":
+        return []
+    import ctypes
+    from ctypes import wintypes
+
+    class Entry(ctypes.Structure):
+        _fields_ = [("dwSize", wintypes.DWORD), ("cntUsage", wintypes.DWORD), ("th32ProcessID", wintypes.DWORD),
+                    ("th32DefaultHeapID", ctypes.c_void_p), ("th32ModuleID", wintypes.DWORD),
+                    ("cntThreads", wintypes.DWORD), ("th32ParentProcessID", wintypes.DWORD),
+                    ("pcPriClassBase", ctypes.c_long), ("dwFlags", wintypes.DWORD),
+                    ("szExeFile", ctypes.c_wchar * 260)]
+
+    k32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    k32.CreateToolhelp32Snapshot.restype = wintypes.HANDLE
+    snap = k32.CreateToolhelp32Snapshot(0x2, 0)          # TH32CS_SNAPPROCESS
+    if not snap or snap == wintypes.HANDLE(-1).value:
+        return []
+    paths = []
+    try:
+        e = Entry()
+        e.dwSize = ctypes.sizeof(Entry)
+        ok = k32.Process32FirstW(snap, ctypes.byref(e))
+        while ok:
+            if e.szExeFile.lower() == "adb.exe":
+                h = k32.OpenProcess(0x1000, False, e.th32ProcessID)   # PROCESS_QUERY_LIMITED_INFORMATION
+                if h:
+                    try:
+                        buf = ctypes.create_unicode_buffer(1024)
+                        size = wintypes.DWORD(len(buf))
+                        if k32.QueryFullProcessImageNameW(h, 0, buf, ctypes.byref(size)):
+                            paths.append(buf.value)
+                    finally:
+                        k32.CloseHandle(h)
+            ok = k32.Process32NextW(snap, ctypes.byref(e))
+    finally:
+        k32.CloseHandle(snap)
+    return paths
+
+
+_digests = {}
+
+
+def _same_file(a, b):
+    """True when two adb.exe files hold the same bytes (cached by path, size and time)."""
+    def digest(p):
+        try:
+            st = os.stat(p)
+        except OSError:
+            return None
+        key = (os.path.normcase(p), st.st_size, st.st_mtime)
+        if key not in _digests:
+            import hashlib
+            try:
+                with open(p, "rb") as f:
+                    _digests[key] = hashlib.sha256(f.read()).hexdigest()
+            except OSError:
+                return None
+        return _digests[key]
+    da, db = digest(a), digest(b)
+    return da is not None and da == db
+
+
+def other_adb_programs(own=None):
+    """Names of other programs running their own adb (Iriun Webcam, DroidCam, Android Studio...). Two adb
+    versions keep shutting each other's server down, so the phone drops off again and again (2026-11-29)."""
+    mine = os.path.normcase(os.path.abspath(own)) if own else None
+    names = []
+    try:
+        paths = _running_adb_paths()
+    except Exception:
+        return []
+    for p in paths:
+        if mine and (os.path.normcase(os.path.abspath(p)) == mine or _same_file(p, own)):
+            continue      # the same adb (or an identical copy: same version, they share one server)
+        folder = Path(p).parent
+        name = folder.parent.name if folder.name.lower() == "platform-tools" else folder.name
+        if folder.name.lower() == "platform-tools" and name.lower() in ("", "sdk", "android"):
+            name = "another Android tool"
+        if name and name not in names:
+            names.append(name)
+    return names
+
+
 def app_root():
     """The folder Taco Cam runs from: the portable folder (app/tacocam -> ..) or the repo (pc/tacocam -> ../..)."""
     return _HERE.parent.parent

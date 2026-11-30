@@ -296,6 +296,11 @@ damaged, Taco Cam starts with the normal settings and keeps the broken one as `s
   charge), pick **File transfer** in the phone's USB message, check USB debugging is on. Samsung may need
   Samsung's USB driver on the PC.
 - **Android: "tap Allow on Allow USB debugging?"**: unlock the phone and tap Allow (tick Always allow).
+- **Android: "... keeps pushing Taco Cam's connection out: quit Iriun Webcam"**: another webcam app (Iriun,
+  DroidCam) runs its own adb, and two adb versions keep shutting each other down. Quit that app, then unplug
+  the phone and plug it in again.
+- **Android: connects, then drops off again and again** ("try another USB cable"): the cable can't carry the
+  picture. A Samsung that dropped every time worked at once with another cable, plugged straight into the PC.
 - **Taco Cam says it is already running**: look for its window in the taskbar.
 - **The window won't open at all**: double-click `Taco Cam (console).bat` to see the error, and check
   `taco-cam.log`. A message about packages means step 1 of the setup needs to be run.

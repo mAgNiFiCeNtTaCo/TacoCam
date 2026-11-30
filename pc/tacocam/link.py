@@ -36,6 +36,17 @@ NEED_CODE = "Wi-Fi needs the pairing code: on the iPhone open Taco Cam > Setting
 ANDROID_PLUG = ("Plug the Android phone into this PC with a USB cable. First time: switch on USB debugging "
                 "(see the Phone tab)")
 ANDROID_ALLOW = "On the phone, tap Allow on \"Allow USB debugging?\" (tick \"Always allow from this computer\")"
+ANDROID_DROPS = ("The phone keeps dropping off right after connecting: try another USB cable (one that copies files), "
+                 "plugged straight into the PC, not through a hub")
+QUICK_DROP = 3.0       # an Android session shorter than this counts as a drop; 3 in a row -> ANDROID_DROPS
+
+
+def other_adb_text(names):
+    who = " and ".join(names)
+    return (f"{who} also talks to Android phones and keeps pushing Taco Cam's connection out: quit {who} (by the "
+            f"clock: right-click its icon > Quit), then unplug the phone and plug it in again")
+
+
 ANDROID_NOT_READY = ("The phone is plugged in but not ready: unplug it and plug it in again, and set the USB mode "
                      "to \"File transfer\" if the phone asks")
 
@@ -96,6 +107,7 @@ class Link:
         self._last_logged = None
         self._adb = adb                  # adb.Adb (tests pass a fake); made on first use
         self._checked = set()            # Android phones whose app version was checked since they were plugged in
+        self._quick_drops = 0            # Android sessions in a row that ended within QUICK_DROP seconds
 
     # -- public ----------------------------------------------------------------------------------
     def start(self):
@@ -253,9 +265,14 @@ class Link:
                 if not self._wait(RETRY):
                     break
                 continue
+            started = time.monotonic()
             problem = self._session(sock, transport, name, code, must_prove)
             if self._stop.is_set():
                 break
+            if transport == "android" and not problem:
+                self._quick_drops = self._quick_drops + 1 if time.monotonic() - started < QUICK_DROP else 0
+                if self._quick_drops >= 3:
+                    self._set_state("error", "android", name, ANDROID_DROPS, say=ANDROID_DROPS)
             if problem:      # pairing failed: say so and do not hammer the phone (it locks out after wrong codes)
                 self._set_state("error", transport, name, problem)
                 self._wait(ANDROID_PAIR_RETRY if transport == "android" else PAIR_RETRY)
@@ -274,7 +291,13 @@ class Link:
             ready = [d for d in devices if d["state"] == "device"]
             self._checked &= {d["serial"] for d in ready}        # unplugged phones are checked again next time
             if not ready:
-                if any(d["state"] == "unauthorized" for d in devices):
+                others = adbmod.other_adb_programs(getattr(adb, "path", None))
+                if others:
+                    text = other_adb_text(others)
+                    self._set_state("error", "android", None, text, say=text)
+                elif self._quick_drops >= 3:
+                    self._set_state("error", "android", None, ANDROID_DROPS, say=ANDROID_DROPS)
+                elif any(d["state"] == "unauthorized" for d in devices):
                     self._set_state("error", "android", None, ANDROID_ALLOW, say=ANDROID_ALLOW)
                 elif devices:
                     self._set_state("error", "android", None, ANDROID_NOT_READY, say=ANDROID_NOT_READY)

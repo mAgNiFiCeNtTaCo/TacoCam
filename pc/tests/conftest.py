@@ -51,6 +51,9 @@ def quiet_obs(monkeypatch, tmp_path):
     # No test sees this PC's graphics card (tests that want NVIDIA set it) or writes the real %APPDATA%\obs-studio.
     monkeypatch.setattr(obssetup, "has_nvidia", lambda: False)
     monkeypatch.setattr(obssetup, "obs_dir", lambda: tmp_path / "no-real-obs")
+    # Nor this PC's running adb programs (Iriun Webcam...): tests that want some set them.
+    from tacocam import adb as adbmod
+    monkeypatch.setattr(adbmod, "_running_adb_paths", lambda: [])
 
 
 @pytest.fixture

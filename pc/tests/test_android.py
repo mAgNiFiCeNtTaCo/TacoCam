@@ -242,3 +242,60 @@ def test_android_words_in_status_and_check():
     title, lines = pipeline.card_lines("android")
     assert "Allow USB debugging" in " ".join(lines)
     assert linkmod.ANDROID_ALLOW.startswith("On the phone")
+
+
+# --- another program's adb, and a cable that drops the phone (both seen on a real Samsung, 2026-11-29) -------
+
+def test_other_adb_programs_are_named(monkeypatch):
+    mine = r"C:\Taco Cam\platform-tools\adb.exe"
+    monkeypatch.setattr(adbmod, "_running_adb_paths", lambda: [
+        mine, r"C:\Program Files (x86)\Iriun Webcam\adb.exe", r"C:\Program Files (x86)\Iriun Webcam\adb.exe",
+        r"C:\Users\me\AppData\Local\Android\Sdk\platform-tools\adb.exe", r"D:\Tools\scrcpy\adb.exe"])
+    assert adbmod.other_adb_programs(mine) == ["Iriun Webcam", "another Android tool", "scrcpy"]
+    monkeypatch.setattr(adbmod, "_running_adb_paths", lambda: [mine])
+    assert adbmod.other_adb_programs(mine) == []
+
+
+def test_running_adb_paths_reads_this_pc():
+    """The real process list can be read (whatever it holds) without raising."""
+    assert isinstance(adbmod._list_adb_paths(), list)
+
+
+def test_other_adb_says_quit_it(phone, monkeypatch):
+    fake = FakeAdb(phone, state=None)
+    monkeypatch.setattr(adbmod, "_running_adb_paths", lambda: [r"C:\Program Files (x86)\Iriun Webcam\adb.exe"])
+    eng = android_engine(fake, monkeypatch)
+    eng.start()
+    try:
+        assert wait_until(lambda: eng.logs.has("quit Iriun Webcam"), timeout=6)
+        assert not eng.logs.has("Plug the Android phone")
+    finally:
+        eng.stop()
+
+
+def test_quick_drops_suggest_another_cable(phone, monkeypatch):
+    fake = FakeAdb(phone)
+    eng = android_engine(fake, monkeypatch)
+    real_session = linkmod.Link._session
+
+    def dropping(self, sock, *a, **k):
+        sock.close()          # the cable gives up right away
+        return None
+
+    monkeypatch.setattr(linkmod.Link, "_session", dropping)
+    eng.start()
+    try:
+        assert wait_until(lambda: eng.logs.has("try another USB cable"), timeout=10)
+    finally:
+        eng.stop()
+        monkeypatch.setattr(linkmod.Link, "_session", real_session)
+
+
+def test_identical_adb_copy_is_not_named(monkeypatch, tmp_path):
+    """A second Taco Cam folder runs the very same adb: they share one server and don't fight."""
+    mine, twin, other = (tmp_path / n / "platform-tools" / "adb.exe" for n in ("Taco Cam", "Taco Cam 2", "Iriun"))
+    for f, body in ((mine, b"adb 37"), (twin, b"adb 37"), (other, b"adb 31")):
+        f.parent.mkdir(parents=True)
+        f.write_bytes(body)
+    monkeypatch.setattr(adbmod, "_running_adb_paths", lambda: [str(twin), str(other)])
+    assert adbmod.other_adb_programs(str(mine)) == ["Iriun"]
