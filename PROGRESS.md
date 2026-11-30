@@ -71,6 +71,12 @@ DirectShow camera called "Taco Cam". Used for the user's Whatnot box-break strea
 - **Release v1.0** (user's OK): zip c4e4f259... and installer dc8cbcb2... uploaded with `--clobber`, title "Taco Cam
   1.0 for Android", pre-release label removed, notes list the 2026-11-29 changes and the Samsung test (slop 0).
   GitHub Android CI green for fd1ece6 and b8036b1.
+- **Virus scan of release v1.0** (user's OK): VirusTotal 0/65 for `TacoCam-Setup-1.0.exe` and 0/63 for
+  `TacoCam.zip` (uploaded by the user). The user's TacoGuard (Antivirus project) flagged
+  `platform-tools\AdbWinApi.dll` in the zip as "MalwareBazaar: known malware": a false alarm. It is Google's
+  file (valid Google LLC signature, v2.0.0.0, sha256 c1d65303..., the same bytes as `D:\DevTools\Android\platform-tools`),
+  VirusTotal 0/70; malware often bundles adb, so the clean file sits in sample collections. Everything else in
+  the zip and the installer: clean.
 - Resources 2026-11-29 19:49: Webcam 2 processes, CPU 159% of a core (5.0% of the PC), RAM 327 MB, disk 788 MB;
   whole PC CPU 25% of 32 threads, RAM 24.9 of 64 GB, GPU 38%.
 ### 2026-11-29: iPhone focus fix (fresh focus on click and after each zoom change)
