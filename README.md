@@ -8,6 +8,7 @@
 
 [![iPhone app](https://github.com/mAgNiFiCeNtTaCo/TacoCam/actions/workflows/ios.yml/badge.svg)](https://github.com/mAgNiFiCeNtTaCo/TacoCam/actions/workflows/ios.yml)
 [![Android app](https://github.com/mAgNiFiCeNtTaCo/TacoCam/actions/workflows/android.yml/badge.svg)](https://github.com/mAgNiFiCeNtTaCo/TacoCam/actions/workflows/android.yml)
+[![Download](https://img.shields.io/github/v/release/mAgNiFiCeNtTaCo/TacoCam?label=download&color=e8730c)](https://github.com/mAgNiFiCeNtTaCo/TacoCam/releases/latest)
 
 <img src="docs/images/window.png" width="820" alt="The Taco Cam window: the camera picture on the left, zoom and preset buttons under it, camera settings on the right">
 
@@ -28,7 +29,8 @@ canvas (your Whatnot box breaks), but landscape works too.
 ## What it does
 
 - **0.5x to zoomed in**: big buttons for every lens the phone has, a zoom slider, and a smooth glide between them.
-- **Every camera setting from the PC**: click the picture to focus; exposure, white balance, torch, stabilization, HDR.
+- **Every camera setting from the PC**: click the picture to focus (the phone also refocuses after every zoom);
+  exposure, white balance, torch, stabilization, HDR.
 - **Presets with hotkeys**: save "Wide table" and "Card close-up", switch with **Ctrl+Alt+1..9** from any program,
   or let them follow your OBS scenes.
 - **Save the hit**: **Ctrl+Alt+0** saves the last 30 seconds as an MP4 at full phone quality.
@@ -51,6 +53,12 @@ Two parts:
 
 You need an iPhone 11 or newer (older iPhones have no 0.5x lens), or an Android phone with Android 11 or newer.
 
+| Tested on | How |
+|---|---|
+| iPhone 11 (iOS 27) | Used for Whatnot shows since 2026-10-25: 1080p, 0.5x and 1.3x presets, over USB |
+| Samsung Galaxy S20+ (Android 13) | 2026-11-29: 1080p at 30 fps over USB, 0.5x / 1x / 2x, no dropped frames |
+| Android 14 emulator | On GitHub after every change to the Android app: install, connect, picture, zoom |
+
 ## One-time setup
 
 1. **Python packages.** Open a terminal in this folder and run:
@@ -71,6 +79,11 @@ same Taco Cam onto a Windows PC with an Android phone (Android 11 or newer).
 - **TacoCam-Setup-1.0.exe** (an installer, with Start menu and desktop icons and an uninstaller): Windows shows
   "Windows protected your PC" once, because the installer isn't signed with a paid certificate; click
   **More info**, then **Run anyway**.
+
+<img src="docs/images/window-android.png" width="640" alt="The Taco Cam window connected to a Samsung SM-G986U by USB, with 0.5x, 1x and 2x zoom buttons, 1920x1080 at 30 fps and no dropped frames">
+
+<sub>With an Android phone (a test picture stands in for the camera). Samsung phones keep the 0.5x lens as a
+camera of its own: Taco Cam switches to it below 1x, and the picture pauses for about a second when it does.</sub>
 
 Either way a **Get started** window walks through three steps, each one button:
 
