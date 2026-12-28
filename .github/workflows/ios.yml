@@ -58,6 +58,7 @@ jobs:
         run: |
           APP=build/Build/Products/Release-iphoneos/TacoCam.app
           test -d "$APP"
+          test -f "$APP/PrivacyInfo.xcprivacy" || { echo "::error::PrivacyInfo.xcprivacy is not in the app"; exit 1; }
           /usr/libexec/PlistBuddy -c "Print CFBundleIdentifier" "$APP/Info.plist"
           rm -rf Payload TacoCam.ipa
           mkdir Payload
