@@ -11,13 +11,7 @@ struct ContentView: View {
         ZStack {
             Color.black.ignoresSafeArea()
 
-            CameraPreview(session: model.camera.session,
-                          onTap: { p in model.focus(at: p) },
-                          onPinch: { scale, ended in
-                              if pinchBase == nil { pinchBase = model.effective.zoom }
-                              model.setZoom((pinchBase ?? 1) * Double(scale))
-                              if ended { pinchBase = nil }
-                          })
+            preview
                 .ignoresSafeArea()
 
             VStack(spacing: 10) {
@@ -45,6 +39,28 @@ struct ContentView: View {
     }
 
     // MARK: pieces
+
+    @ViewBuilder private var preview: some View {
+#if targetEnvironment(simulator)
+        if DemoMode.on {
+            DemoMode.background
+        } else {
+            cameraPreview
+        }
+#else
+        cameraPreview
+#endif
+    }
+
+    private var cameraPreview: some View {
+        CameraPreview(session: model.camera.session,
+                      onTap: { p in model.focus(at: p) },
+                      onPinch: { scale, ended in
+                          if pinchBase == nil { pinchBase = model.effective.zoom }
+                          model.setZoom((pinchBase ?? 1) * Double(scale))
+                          if ended { pinchBase = nil }
+                      })
+    }
 
     private var topInfo: some View {
         VStack(alignment: .leading, spacing: 4) {

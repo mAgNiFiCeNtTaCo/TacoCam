@@ -1,0 +1,100 @@
+name: iPhone app (App Store screenshots)
+
+# Started by hand. Runs the app in the iOS Simulator (iPhone 17 Pro Max, 1320x2868 = Apple's 6.9" size) in its
+# simulator-only demo mode (DemoMode.swift) and saves each screen twice, on a black and on a white background.
+# `python ios/tools/appstore_shots.py` then puts a real camera picture under the buttons on the PC.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  shots:
+    # Intel Mac: GitHub's Apple-chip Macs were often unavailable (2026-12-29)
+    runs-on: macos-15-intel
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: ios
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      - name: Newest Xcode
+        run: |
+          NEWEST=$(ls -d /Applications/Xcode_*.app | grep -viE "beta|rc" | sort -V | tail -1)
+          sudo xcode-select -s "$NEWEST/Contents/Developer"
+          xcodebuild -version
+
+      - name: Tools
+        env:
+          XCODEGEN_VERSION: "2.46.0"
+          XCODEGEN_SHA256: 4d9e34b62172d645eed6457cac13fc222569974098ef4ee9c3368bedf0196806
+        run: |
+          curl -fsSL -o "$RUNNER_TEMP/xcodegen.zip" \
+            "https://github.com/yonaskolb/XcodeGen/releases/download/$XCODEGEN_VERSION/xcodegen.zip"
+          echo "$XCODEGEN_SHA256  $RUNNER_TEMP/xcodegen.zip" | shasum -a 256 -c -
+          unzip -q "$RUNNER_TEMP/xcodegen.zip" -d "$RUNNER_TEMP"
+          echo "$RUNNER_TEMP/xcodegen/bin" >> "$GITHUB_PATH"
+
+      - name: Generate Xcode project
+        run: xcodegen generate
+
+      - name: Build for the simulator
+        run: |
+          set -o pipefail
+          xcodebuild -project TacoCam.xcodeproj -scheme TacoCam -configuration Debug \
+            -destination 'generic/platform=iOS Simulator' -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO build 2>&1 | tee build.log | grep -E "error:|BUILD (SUCCEEDED|FAILED)" || true
+          grep -q "BUILD SUCCEEDED" build.log || { grep -E "error:" build.log | sort -u | head -60; exit 1; }
+
+      - name: Screenshots
+        run: |
+          set -e
+          UDID=$(xcrun simctl list devices available -j | python3 -c '
+          import json, re, sys
+          best = None
+          for runtime, devs in json.load(sys.stdin)["devices"].items():
+              m = re.search(r"iOS-(\d+)-(\d+)", runtime)
+              for d in devs:
+                  if m and d["name"] == "iPhone 17 Pro Max":
+                      v = (int(m.group(1)), int(m.group(2)))
+                      if best is None or v > best[0]:
+                          best = (v, d["udid"])
+          print(best[1] if best else "")
+          ')
+          if [ -z "$UDID" ]; then
+            RT=$(xcrun simctl list runtimes -j | python3 -c '
+          import json, sys
+          rts = [r for r in json.load(sys.stdin)["runtimes"] if r["platform"] == "iOS" and r["isAvailable"]]
+          print(sorted(rts, key=lambda r: [int(x) for x in r["version"].split(".")])[-1]["identifier"])
+          ')
+            UDID=$(xcrun simctl create "Shots" com.apple.CoreSimulator.SimDeviceType.iPhone-17-Pro-Max "$RT")
+          fi
+          echo "Simulator: $UDID"
+          xcrun simctl boot "$UDID" || true
+          xcrun simctl bootstatus "$UDID" -b
+          xcrun simctl ui "$UDID" appearance dark
+          xcrun simctl install "$UDID" build/Build/Products/Debug-iphonesimulator/TacoCam.app
+          mkdir -p shots
+          # name zoom settings
+          for spec in "wide 0.5 0" "close 1.3 0" "settings 1 1"; do
+            set -- $spec
+            for bg in black white; do
+              xcrun simctl launch --terminate-running-process "$UDID" com.tacogabs.tacocam \
+                -demo 1 -demoZoom "$2" -demoBackground "$bg" -demoSettings "$3"
+              sleep 6
+              xcrun simctl io "$UDID" screenshot "shots/$1-$bg.png"
+            done
+          done
+          xcrun simctl terminate "$UDID" com.tacogabs.tacocam || true
+          ls -la shots
+          sips -g pixelWidth -g pixelHeight shots/wide-black.png
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: appstore-ui
+          path: ios/shots
+          if-no-files-found: error

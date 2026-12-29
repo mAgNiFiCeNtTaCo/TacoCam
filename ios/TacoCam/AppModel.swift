@@ -100,6 +100,9 @@ final class AppModel: ObservableObject {
     func start() {
         guard !started else { return }
         started = true
+#if targetEnvironment(simulator)
+        if DemoMode.on { startDemo(); return }
+#endif
 
         UIDevice.current.isBatteryMonitoringEnabled = true
         UIDevice.current.beginGeneratingDeviceOrientationNotifications()
@@ -566,3 +569,31 @@ final class AppModel: ObservableObject {
         return "Battery \(Int((battery * 100).rounded()))%\(charging ? " charging" : "")"
     }
 }
+
+#if targetEnvironment(simulator)
+extension AppModel {
+    /// Simulator only: show the screen as it looks while streaming to a PC over USB (see DemoMode).
+    func startDemo() {
+        caps = DemoMode.caps
+        var s = effective
+        s.camera = "back"
+        s.zoom = DemoMode.zoom
+        s.resolution = "1080p"
+        s.fps = 60
+        s.bitrateMbps = 20
+        s.screen = "normal"
+        s.torch = 0
+        desired = s
+        effective = s
+        connected = true
+        streaming = true
+        peer = "USB"
+        fpsOut = 60
+        mbpsOut = 20.0
+        battery = 0.65
+        charging = true
+        thermal = "nominal"
+        showSettings = DemoMode.settings
+    }
+}
+#endif
