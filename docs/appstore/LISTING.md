@@ -61,7 +61,7 @@ webcam,obs,usb,stream,streaming,camera,pc,windows,ultra wide,live,virtual camera
 
 Taco Cam is the phone half of a webcam app: it sends the iPhone's camera picture over the USB cable to a free Windows program, which gives OBS Studio (and other webcam programs) a camera called "Taco Cam".
 
-Without a PC, the app opens to the camera picture and shows that it is waiting for a PC; the lens buttons, Settings and Dim mode work on the phone itself. A video of it working with a PC and OBS: VIDEO_LINK
+Without a PC, the app opens to the camera picture and shows that it is waiting for a PC; the lens buttons, Settings and Dim mode work on the phone itself. A video of it working with a PC (the Taco Cam window controlling the iPhone's zoom over USB) is attached.
 
 The Windows program is free and open source: https://github.com/mAgNiFiCeNtTaCo/TacoCam/releases/latest
 
