@@ -26,6 +26,37 @@ def test_steps_follow_the_status():
     assert setup_steps({"vcam": "running", "vcam_backend": "obs"}, s)[0][1] is False
 
 
+
+def test_iphone_steps():
+    """iPhone mode tells how to connect, sends a PC without Apple's USB service to Apple Devices, and Android mode
+    offers the way back to the iPhone."""
+    from tacocam.link import APPLE_SERVICE_MISSING
+    s = S.default_settings()
+    s["pc"]["connect"] = "usb"
+    step = setup_steps({"link": "searching", "transport": "usb"}, s)[1]
+    assert "App Store" in step[2] and "Trust" in step[2] and "Searching for iPhone on USB" in step[2]
+    assert step[3] == "Use an Android phone"
+    step = setup_steps({"link": "error", "transport": "usb", "error": APPLE_SERVICE_MISSING}, s)[1]
+    assert step[3] == "Get Apple Devices" and "Apple Devices" in step[2]
+    s["pc"]["connect"] = "android"
+    assert setup_steps({"link": "searching", "transport": "android"}, s)[1][3] == "Use an iPhone"
+
+
+def test_phone_buttons(tk_root, tmp_path, monkeypatch):
+    from tacocam.link import APPLE_SERVICE_MISSING
+    opened = []
+    monkeypatch.setattr(app_mod.os, "startfile", opened.append, raising=False)
+    a, eng, _ = _app(tk_root, tmp_path, connect="android", welcome=False)
+    a.open_setup()
+    pump(tk_root)
+    a._setup_action("phone")
+    assert a.settings["pc"]["connect"] == "usb"
+    a._status = {"link": "error", "transport": "usb", "error": APPLE_SERVICE_MISSING}
+    a._fill_setup()
+    a._setup_action("phone")
+    assert opened == [app_mod.APPLE_DEVICES_STORE]
+    a.close_setup()
+
 def _app(tk_root, tmp_path, **pc):
     path = tmp_path / "settings.json"
     s = S.default_settings()

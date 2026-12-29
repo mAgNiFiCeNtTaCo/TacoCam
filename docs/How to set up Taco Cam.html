@@ -32,15 +32,18 @@
 <body>
 <main>
 <h1>Taco Cam: set it up</h1>
-<p class="lead">Taco Cam turns your Android phone into the camera for your Whatnot stream in OBS. The phone plugs
-into the PC with its USB cable. Do the setup once. After that it's plug in and go.</p>
+<p class="lead">Taco Cam turns your iPhone or Android phone into the camera for your Whatnot stream in OBS. The
+phone plugs into the PC with its USB cable. Do the setup once. After that it's plug in and go.</p>
 
 <h2>What you need</h2>
 <ul>
   <li>A Windows 10 or 11 PC with <b>OBS Studio</b> on it (free from obsproject.com). Open OBS once and close it
       before you start.</li>
-  <li>An <b>Android phone with Android 11 or newer</b>, and a USB cable that carries data. Some cheap cables only
-      charge. If the PC doesn't notice the phone at all, try another cable.</li>
+  <li>An <b>iPhone with iOS 16 or newer</b> (the 0.5x lens needs an iPhone 11 or newer), or an <b>Android phone
+      with Android 11 or newer</b>. And a USB cable that carries data: some cheap cables only charge. If the PC
+      doesn't notice the phone at all, try another cable.</li>
+  <li>iPhone only: Apple's free <b>Apple Devices</b> app from the Microsoft Store (or iTunes), so Windows can talk
+      to the iPhone over USB. Taco Cam's Get started window has a button for it.</li>
   <li>The file <b>TacoCam.zip</b> or <b>TacoCam-Setup-1.0.exe</b> (the installer). Both give you the same Taco Cam.
       Got the installer? Do "1. Or: the installer" below instead of step 1.</li>
 </ul>
@@ -87,7 +90,23 @@ into the PC with its USB cable. Do the setup once. After that it's plug in and g
 </div>
 
 <div class="step">
-  <h3>Step 2: Connect the phone</h3>
+  <h3>Step 2: Connect the phone (iPhone)</h3>
+  <ol>
+    <li>On the iPhone, install <b>Taco Cam</b> from the App Store.</li>
+    <li>On the PC, install Apple's free <b>Apple Devices</b> app from the Microsoft Store, if it isn't there yet.
+        Get started shows a <span class="ui">Get Apple Devices</span> button when it's missing.</li>
+    <li>Plug the iPhone into the PC and unlock it. If it asks "Trust This Computer?", tap
+        <span class="ui">Trust</span> and type the phone's passcode.</li>
+    <li>Open Taco Cam on the iPhone. The Taco Cam window on the PC shows the picture.</li>
+  </ol>
+  <p class="tip">Keep Taco Cam open on the iPhone's screen while you stream: an iPhone stops the camera for apps
+     in the background. The moon button (Dim) darkens the screen to save battery.</p>
+  <p class="tip">Taco Cam starts set up for Android. Using an iPhone? Click <span class="ui">Use an iPhone</span>
+     in Get started (or Phone tab &gt; Connect by &gt; iPhone).</p>
+</div>
+
+<div class="step">
+  <h3>Step 2: Connect the phone (Android)</h3>
   <p>The phone needs one setting switched on, called <b>USB debugging</b>. It lets the PC put the Taco Cam app
      on the phone and talk to it over the cable.</p>
   <ol>
@@ -150,6 +169,14 @@ into the PC with its USB cable. Do the setup once. After that it's plug in and g
 
 <h2>If something's wrong</h2>
 <dl>
+  <dt>Taco Cam says "Apple Mobile Device Service is not running"</dt>
+  <dd>Windows needs Apple's Apple Devices app (or iTunes) to talk to an iPhone over USB. Install Apple Devices from
+      the Microsoft Store. If it's installed already, open it once with the iPhone plugged in, or restart the PC.</dd>
+
+  <dt>Taco Cam says "iPhone found: open Taco Cam on the phone"</dt>
+  <dd>Open the Taco Cam app on the iPhone and keep it on the screen. Still nothing? Unplug the iPhone, unlock it and
+      plug it in again, and tap Trust if it asks.</dd>
+
   <dt>Taco Cam says "Plug the Android phone into this PC" but the phone is plugged in</dt>
   <dd>Try another USB cable or another USB port. On the phone, pull down from the top and tap the USB message; pick
       <b>File transfer</b>. Check USB debugging is still on. Samsung phones may need Samsung's USB driver on the PC

@@ -36,6 +36,9 @@ NEED_CODE = "Wi-Fi needs the pairing code: on the iPhone open Taco Cam > Setting
 ANDROID_PLUG = ("Plug the Android phone into this PC with a USB cable. First time: switch on USB debugging "
                 "(see the Phone tab)")
 ANDROID_ALLOW = "On the phone, tap Allow on \"Allow USB debugging?\" (tick \"Always allow from this computer\")"
+# Windows talks to an iPhone over USB only through Apple's service (Apple Devices or iTunes); app.py's Get
+# started window looks for this text.
+APPLE_SERVICE_MISSING = ("Apple Mobile Device Service is not running (install Apple Devices or iTunes)")
 ANDROID_DROPS = ("The phone keeps dropping off right after connecting: try another USB cable (one that copies files), "
                  "plugged straight into the PC, not through a hub")
 QUICK_DROP = 3.0       # an Android session shorter than this counts as a drop; 3 in a row -> ANDROID_DROPS
@@ -243,8 +246,7 @@ class Link:
                 try:
                     devices = usbmux.usb_devices(self.usbmux_address, timeout=1.0)
                 except usbmux.UsbmuxError as e:
-                    self._set_state("error", "usb", None,
-                                    "Apple Mobile Device Service is not running (install Apple Devices or iTunes)",
+                    self._set_state("error", "usb", None, APPLE_SERVICE_MISSING,
                                     say=f"Cannot reach Apple's USB service: {e}")
                     devices = None
                 if devices == []:

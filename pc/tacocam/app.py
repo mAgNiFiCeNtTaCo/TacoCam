@@ -22,6 +22,7 @@ from .clips import clips_folder
 from . import settings as S
 from .hotkeys import GlobalHotkeys
 from .obsfollow import ObsFollower
+from .link import APPLE_SERVICE_MISSING
 from .ui_widgets import (ACCENT, BAD, BG, FG, GOOD, MUTED, PANEL, WARN, Choice, Combo, Control, Slider,
                          Switch, Tooltip, apply_theme)
 
@@ -108,6 +109,10 @@ def describe_expiry(expires, now=None):
     return f"iPhone app good until {local}", MUTED
 
 
+# Apple's "Apple Devices" app in the Microsoft Store: it brings the USB service Windows needs for an iPhone.
+APPLE_DEVICES_STORE = "ms-windows-store://pdp/?productid=9NP83LWLPZ9K"
+
+
 def setup_steps(st, settings):
     """The "Get started" steps: [(key, done, detail text, button text or None)]. Pure, for the window and tests."""
     st = st or {}
@@ -127,10 +132,16 @@ def setup_steps(st, settings):
                  "Developer options > switch on \"USB debugging\". Plug the phone into this PC and tap \"Allow\". "
                  "Taco Cam then installs its app on the phone and opens it.")
         now = describe_status(st)["conn"] if st.get("transport") == "android" else ""
-        phone = ("phone", False, (now + "\n" if now else "") + steps, None)
+        phone = ("phone", False, (now + "\n" if now else "") + steps, "Use an iPhone")
+    elif st.get("link") == "error" and st.get("error") == APPLE_SERVICE_MISSING:
+        phone = ("phone", False, "Windows needs Apple's free Apple Devices app to talk to an iPhone over USB. Click "
+                 "Get Apple Devices and install it from the Microsoft Store; Taco Cam finds it by itself. "
+                 "(Android phone? Phone tab > Connect by > Android.)", "Get Apple Devices")
     else:
-        phone = ("phone", False, "Plug in the iPhone with the Taco Cam app open, or use an Android phone.",
-                 "Use an Android phone")
+        steps = ("Install Taco Cam on the iPhone from the App Store. Plug the iPhone into this PC, unlock it, tap "
+                 "\"Trust\" if it asks, and open Taco Cam on the phone.")
+        now = describe_status(st)["conn"] if st.get("transport") == "usb" else ""
+        phone = ("phone", False, (now + "\n" if now else "") + steps, "Use an Android phone")
     if pc.get("obs_setup_done"):
         obs = ("obs", True, 'OBS opens on the "Taco Cam Whatnot" profile and scenes. Click again to redo it.',
                "Set up OBS again")
@@ -1110,7 +1121,12 @@ class App:
         if key == "camera":
             self.install_vcam()
         elif key == "phone":
-            if self.settings["pc"].get("connect") != "android":
+            button = next((b for k, _d, _t, b in (self._setup_shown or []) if k == "phone"), None)
+            if button == "Get Apple Devices":
+                os.startfile(APPLE_DEVICES_STORE)
+            elif button == "Use an iPhone":
+                self.ctl["pc.connect"].select("usb")
+            elif self.settings["pc"].get("connect") != "android":
                 self.ctl["pc.connect"].select("android")
         elif key == "obs":
             self.setup_obs()
