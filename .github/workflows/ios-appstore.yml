@@ -21,7 +21,8 @@ permissions:
 
 jobs:
   upload:
-    runs-on: macos-15
+    # Intel Mac: GitHub's Apple-chip Macs were often unavailable (2026-12-29: "not acquired by Runner")
+    runs-on: macos-15-intel
     timeout-minutes: 45
     defaults:
       run:
