@@ -14,6 +14,8 @@ from pathlib import Path
 import numpy as np
 from PIL import Image
 
+# App Store Connect's "iPhone with Dynamic Island (medium display)" size (6.1"/6.3"), asked for in 2026-12
+APPSTORE_SIZE = (1206, 2622)
 # screen name -> which camera picture sits behind it
 SCREENS = {"wide": "wide", "close": "close", "settings": "wide"}
 
@@ -46,6 +48,7 @@ def main(ui_dir, wide, close, out_dir):
         black, white = ui_dir / f"{screen}-black.png", ui_dir / f"{screen}-white.png"
         size = Image.open(black).size
         img = composite(black, white, camera_layer(pictures[pic], size))
+        img = img.resize(APPSTORE_SIZE, Image.LANCZOS)
         dst = out_dir / f"{n}-{screen}.png"
         img.save(dst)
         print(dst, img.size)
