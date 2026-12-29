@@ -32,6 +32,17 @@ jobs:
         with:
           persist-credentials: false
 
+      # Apple only takes uploads built with Xcode 26 or newer (Xcode 27 from April 2027); the runner's default
+      # Xcode can be older, so pick the newest one installed.
+      - name: Newest Xcode
+        run: |
+          ls -d /Applications/Xcode_*.app
+          NEWEST=$(ls -d /Applications/Xcode_*.app | grep -viE "beta|rc" | sort -V | tail -1)
+          sudo xcode-select -s "$NEWEST/Contents/Developer"
+          xcodebuild -version
+          MAJOR=$(xcodebuild -version | awk 'NR==1{split($2,v,"."); print v[1]}')
+          [ "$MAJOR" -ge 26 ] || { echo "::error::Newest Xcode here is $MAJOR; Apple needs 26 or newer"; exit 1; }
+
       - name: Tools
         env:
           XCODEGEN_VERSION: "2.46.0"
