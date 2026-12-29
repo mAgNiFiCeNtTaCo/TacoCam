@@ -593,7 +593,10 @@ extension AppModel {
         battery = 0.65
         charging = true
         thermal = "nominal"
-        showSettings = DemoMode.settings
+        // a sheet asked for while the first screen is still appearing doesn't open: ask a moment later
+        if DemoMode.settings {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 2) { self.showSettings = true }
+        }
     }
 }
 #endif
