@@ -43,7 +43,7 @@ struct ContentView: View {
     @ViewBuilder private var preview: some View {
 #if targetEnvironment(simulator)
         if DemoMode.on {
-            DemoMode.background
+            DemoBackground()
         } else {
             cameraPreview
         }

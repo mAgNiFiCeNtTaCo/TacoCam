@@ -79,18 +79,18 @@ jobs:
           xcrun simctl ui "$UDID" appearance dark
           xcrun simctl install "$UDID" build/Build/Products/Debug-iphonesimulator/TacoCam.app
           mkdir -p shots
-          # name zoom settings
+          # name zoom settings. Each screen is shot on black, then the app is told to turn the preview white
+          # (Darwin notification) and it is shot again: same launch, so the buttons are in the same place.
           for spec in "wide 0.5 0" "close 1.3 0" "settings 1 1"; do
             set -- $spec
-            for bg in black white; do
-              xcrun simctl terminate "$UDID" com.tacogabs.tacocam 2>/dev/null || true
-              sleep 3
-              xcrun simctl launch "$UDID" com.tacogabs.tacocam \
-                -demo 1 -demoZoom "$2" -demoBackground "$bg" -demoSettings "$3"
-              # the Intel simulator is slow: give the app time to draw (and Settings time to slide up)
-              sleep 20
-              xcrun simctl io "$UDID" screenshot "shots/$1-$bg.png"
-            done
+            xcrun simctl terminate "$UDID" com.tacogabs.tacocam 2>/dev/null || true
+            sleep 3
+            xcrun simctl launch "$UDID" com.tacogabs.tacocam -demo 1 -demoZoom "$2" -demoSettings "$3"
+            sleep 20    # the Intel simulator is slow: give the app time to draw (and Settings time to slide up)
+            xcrun simctl io "$UDID" screenshot "shots/$1-black.png"
+            xcrun simctl spawn "$UDID" notifyutil -p com.tacogabs.tacocam.demo.white
+            sleep 3
+            xcrun simctl io "$UDID" screenshot "shots/$1-white.png"
           done
           xcrun simctl terminate "$UDID" com.tacogabs.tacocam || true
           ls -la shots

@@ -3,9 +3,9 @@ import SwiftUI
 
 /// Simulator only (never in a phone build): the screen as it looks while streaming to a PC, for App Store
 /// screenshots made by `.github/workflows/ios-screenshots.yml`. The simulator has no camera, so the preview is a
-/// plain colour; the workflow shoots each screen on black and on white, and `ios/tools/appstore_shots.py` puts a
-/// real camera picture under the buttons. Launch arguments: -demo 1, -demoZoom 0.5, -demoBackground white|black,
-/// -demoSettings 1.
+/// plain colour: black, and white after the Darwin notification `DemoMode.whiteNote`, so the workflow shoots the
+/// same screen on both within one launch; `ios/tools/appstore_shots.py` then puts a real camera picture under the
+/// buttons. Launch arguments: -demo 1, -demoZoom 0.5, -demoSettings 1.
 enum DemoMode {
     private static var args: UserDefaults { return UserDefaults.standard }
     static var on: Bool { return args.bool(forKey: "demo") }
@@ -13,7 +13,7 @@ enum DemoMode {
         let z = args.double(forKey: "demoZoom")
         return z > 0 ? z : 1
     }
-    static var background: Color { return args.string(forKey: "demoBackground") == "white" ? .white : .black }
+    static let whiteNote = "com.tacogabs.tacocam.demo.white"
     static var settings: Bool { return args.bool(forKey: "demoSettings") }
 
     /// What an iPhone 17 Pro Max's back camera reports (lenses 0.5x, 1x, 4x).
@@ -33,6 +33,26 @@ enum DemoMode {
         c.hdr = true
         c.stabilization = ["off", "standard", "cinematic"]
         return c
+    }
+}
+
+/// The preview's stand-in: black until the workflow sends `DemoMode.whiteNote`, then white.
+final class DemoBackdrop: ObservableObject {
+    static let shared = DemoBackdrop()
+    @Published var white = false
+
+    private init() {
+        CFNotificationCenterAddObserver(CFNotificationCenterGetDarwinNotifyCenter(), nil, { _, _, _, _, _ in
+            DispatchQueue.main.async { DemoBackdrop.shared.white = true }
+        }, DemoMode.whiteNote as CFString, nil, .deliverImmediately)
+    }
+}
+
+struct DemoBackground: View {
+    @ObservedObject private var backdrop = DemoBackdrop.shared
+
+    var body: some View {
+        backdrop.white ? Color.white : Color.black
     }
 }
 #endif
