@@ -67,20 +67,18 @@ jobs:
           mkdir -p "$RUNNER_TEMP/keys"
           printf '%s\n' "$ASC_KEY_P8" > "$RUNNER_TEMP/keys/AuthKey.p8"
 
-      - name: Archive (signed for the App Store)
+      # Archived unsigned: Xcode's automatic signing would want a development profile here, which needs a
+      # registered iPhone. The export step below signs it for the App Store (distribution, no devices needed).
+      - name: Archive
         env:
           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
-          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
-          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
           BUILD_NUMBER: ${{ github.run_number }}.${{ github.run_attempt }}
         run: |
           set -o pipefail
           xcodebuild -project TacoCam.xcodeproj -scheme TacoCam -configuration Release \
             -destination 'generic/platform=iOS' -archivePath "$RUNNER_TEMP/TacoCam.xcarchive" \
-            -allowProvisioningUpdates \
-            -authenticationKeyPath "$RUNNER_TEMP/keys/AuthKey.p8" \
-            -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID" \
             DEVELOPMENT_TEAM="$APPLE_TEAM_ID" CODE_SIGN_STYLE=Automatic \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
             CURRENT_PROJECT_VERSION="$BUILD_NUMBER" \
             archive 2>&1 | tee archive.log | grep -E "(error|warning):|ARCHIVE (SUCCEEDED|FAILED)" || true
           grep -q "ARCHIVE SUCCEEDED" archive.log || { echo "::error::Archive failed"; grep -E "error:" archive.log | sort -u | head -80; exit 1; }
