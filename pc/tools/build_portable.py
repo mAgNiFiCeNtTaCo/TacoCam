@@ -266,20 +266,28 @@ def file_version(path):
 
 def add_cpp_runtime(top):
     """Copy the C++ runtime DLLs the bundled modules need (and Python lacks) from this PC's System32, signed by
-    Microsoft and no newer than Python's own vcruntime140.dll (a newer MSVCP140 can need a newer vcruntime)."""
+    Microsoft. A runtime DLL must not be newer than the vcruntime140*.dll next to it (a newer MSVCP140 can need a
+    newer vcruntime): when System32's is newer than Python's own, System32's vcruntime140*.dll go in too, so the
+    whole set is one version (Microsoft keeps newer runtimes working for programs built for older ones)."""
     py = Path(top) / "python"
-    have = file_version(py / "vcruntime140.dll")
+    system32 = Path(os.environ.get("SystemRoot", r"C:\Windows")) / "System32"
     for _, name in missing_cpp_runtime(top):
         if (py / name).exists():
             continue
-        src = Path(os.environ.get("SystemRoot", r"C:\Windows")) / "System32" / name
+        src = system32 / name
         if not src.is_file():
             raise SystemExit(f"{name} is needed by the copy but isn't on this PC: install Microsoft's Visual C++ "
                              "runtime (x64) and build again")
-        mine = file_version(src)
+        mine, have = file_version(src), file_version(py / "vcruntime140.dll")
         if have and mine and mine > have:
-            raise SystemExit(f"{name} on this PC ({'.'.join(map(str, mine))}) is newer than Python's vcruntime140.dll "
-                             f"({'.'.join(map(str, have))}): stopping")
+            for base in ("vcruntime140.dll", "vcruntime140_1.dll"):
+                sys_base = system32 / base
+                if not sys_base.is_file() or (file_version(sys_base) or ()) < mine:
+                    raise SystemExit(f"{name} on this PC ({'.'.join(map(str, mine))}) is newer than Python's "
+                                     f"vcruntime140.dll and {base} here doesn't match it: stopping")
+                shutil.copy2(sys_base, py / base)
+                must_be_signed(py / base, "Microsoft")
+            log(f"C++ runtime: using this PC's {'.'.join(map(str, mine))} set (newer than Python's own)")
         shutil.copy2(src, py / name)
         must_be_signed(py / name, "Microsoft")
 
