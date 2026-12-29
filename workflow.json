@@ -433,6 +433,33 @@
       "lessons": [
         "A bundled Python app can pass every test on the build PC and still miss MSVCP140.dll on a fresh PC: check the import tables, not only a test run."
       ]
+    },
+    {
+      "date": "2026-12-29",
+      "title": "Apple Developer account, TestFlight, App Store submission, iPhone path in the friend's copy",
+      "summary": "The iPhone app is signed and uploaded from GitHub, runs from TestFlight, and is submitted to the App Store with real-table screenshots and a review video; the Windows download now guides iPhone users.",
+      "stages": [
+        {
+          "kind": "solo",
+          "sessions": [
+            {
+              "id": "d8f52793",
+              "role": "Webcam session",
+              "start": "2026-12-28T23:30",
+              "end": "2026-12-29T06:20",
+              "did": "App Store prep and upload workflow, TestFlight build, listing, screenshots via simulator demo mode, review video, Get started iPhone steps, release re-upload, walked the user through submission",
+              "outcome": "done",
+              "files": 14
+            }
+          ]
+        }
+      ],
+      "lessons": [
+        "Uploading from GitHub without a Mac: archive unsigned, then -exportArchive with an App Store Connect API key (Admin) signs for distribution; automatic signing at archive time wants a registered device.",
+        "Apple only accepts uploads built with Xcode 26+ (27 from April 2027): select the newest Xcode on the runner.",
+        "GitHub's macos-15 (Apple-chip) runners were often unavailable; macos-15-intel started at once.",
+        "Simulator screenshots of a camera app: shoot the screen on black and white in one launch and composite a real picture underneath."
+      ]
     }
   ]
 }

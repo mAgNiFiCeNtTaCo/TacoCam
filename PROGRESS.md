@@ -4,7 +4,10 @@ Taco Cam: our own iPhone-as-USB-webcam app (what Iriun Webcam does, every featur
 zoom-out). An iPhone app sends H.264/HEVC over the USB cable; a PC window shows it and feeds OBS through a
 DirectShow camera called "Taco Cam". Used for the user's Whatnot box-break stream.
 
-## Where it stands (2026-11-29)
+## Where it stands (2026-12-29)
+- **App Store** (2026-12-29): Apple Developer account; Taco Cam 1.0 (build 4.1) submitted for review,
+  installed from TestFlight on the user's iPhone 17 Pro Max (lasts 90 days, no more iloader). Upload:
+  `gh workflow run ios-appstore.yml`; screenshots: `ios-screenshots.yml` + `ios/tools/appstore_shots.py`.
 - **In use**: iPhone 11 (iOS 27.0.1) over USB into OBS (Whatnot scene) and into the Whatnot card scanner.
 - iPhone app: GitHub Actions build (last green run 40258964830), `dist/TacoCam.ipa` (gitignored) installed with
   **iloader**; reinstalled 2026-11-08, so 7 days runs to ~2026-11-15 (bottom bar shows the date, orange 2 days
@@ -42,6 +45,48 @@ DirectShow camera called "Taco Cam". Used for the user's Whatnot box-break strea
   `data/debug` to tune against) if Test mode shows it's still unreliable.
 
 ## Log
+### 2026-12-29: Apple Developer account, TestFlight, App Store submission, iPhone path in the friend's copy
+- **Apple Developer Program** bought by the user (individual; approved 2026-12-29, so the seller name on the store is
+  the user's legal name). App ID `com.tacogabs.tacocam` registered, app record "Taco Cam" created (Apple ID
+  6853448717), App Store Connect API key "GitHub upload" (Admin) made. Repository secrets: APPLE_TEAM_ID,
+  ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_P8 (the .p8 itself in `D:\DevTools\AuthKey_<id>.p8`, sent by the user with a
+  one-off .bat; never opened here).
+- **iPhone app App Store prep** (f1a31e0): `PrivacyInfo.xcprivacy` (no tracking, no data, UserDefaults CA92.1),
+  `ITSAppUsesNonExemptEncryption = false` (pairing is HMAC only), `PRIVACY.md` (neither app ever connects to the
+  internet: checked, no URLs in either app).
+- **Upload workflow** `.github/workflows/ios-appstore.yml` (manual): newest Xcode on the runner, archive unsigned,
+  `xcodebuild -exportArchive` with method app-store-connect + destination upload + the API key signs and uploads.
+  What it took: (1) GitHub's Apple-chip Macs ("macos-15") were repeatedly not available for 15 min ("not acquired
+  by Runner"): moved to `macos-15-intel`; (2) automatic signing during archive wanted a development profile ("Your
+  team has no devices"): archive unsigned, sign in the export step; (3) Apple refused the iOS 18.5 SDK: uploads
+  need Xcode 26+ (Xcode 27 from April 2027; Apple's ITMS-90725 warning email says so), the job now picks the newest
+  Xcode (26.3). Build 4.1 uploaded (run 52449810731), installed by the user through TestFlight on an **iPhone 17 Pro
+  Max** (iOS 27.2.1) and confirmed working with the PC (1080p at 60 fps over USB).
+- **Store listing**: `docs/appstore/LISTING.md` (subtitle, description, keywords, URLs, reviewer notes; slop scan
+  clean); `dist/appstore/copy-paste.html` (gitignored) gives each field a Copy button.
+- **Review video** `dist/appstore/taco-cam-review-demo.mp4` (gitignored): 36 s of the Taco Cam window (PrintWindow
+  frames) with the real phone picture, switching presets with Ctrl+Alt+1/2; preset left on Close UP as found.
+- **Screenshots** (user chose the real table picture over the drawn test picture): two frames from a "Save last 30 s"
+  clip (deleted afterwards), monitor blurred. The phone UI comes from the iOS Simulator: simulator-only demo mode
+  (`DemoMode.swift`, `#if targetEnvironment(simulator)`, launch args -demo/-demoZoom/-demoSettings; lenses 0.5/1/4)
+  and `.github/workflows/ios-screenshots.yml` shoot each screen on black, then white after a Darwin notification
+  (`notifyutil -p com.tacogabs.tacocam.demo.white`) in the same launch; `ios/tools/appstore_shots.py` works out each
+  pixel's see-through amount from the pair and lays the UI over the camera picture. Separate launches didn't match on
+  the slow Intel simulator. App Store Connect wanted **1206x2622** ("iPhone with Dynamic Island, medium display"),
+  not 6.9" 1320x2868. Files `dist/appstore/1-wide.png`, `2-close.png`, `3-settings.png`.
+- **Submitted for review** 2026-12-29 00:10 (version 1.0, build 4.1, manual release; China mainland suggested to be
+  left out: it needs a security assessment + AIGC filing). Status: Waiting for Review.
+- **Friend's copy for iPhone users** (a63f236): Get started's phone step in iPhone mode says App Store, plug in,
+  Trust, open Taco Cam (with the live status); without Apple's USB service it shows **Get Apple Devices** (Microsoft
+  Store 9NP83LWLPZ9K, `app.APPLE_DEVICES_STORE`; `link.APPLE_SERVICE_MISSING`); Android mode offers **Use an iPhone**.
+  Guide: iPhone in What you need, a Step 2 for iPhone, two iPhone troubleshooting entries. PC tests 378.
+- **C++ runtime** (1db64df): Windows Update moved System32 to 14.52 while Python ships 14.51 vcruntime140; the build
+  stopped by design. Now it copies System32's vcruntime140*.dll too (same version, Microsoft-signed).
+- **Release v1.0 re-uploaded** (user's OK): zip 47983793..., installer 31c0ee94..., notes cover iPhones and say the
+  iPhone app is with Apple for review.
+- Open: Apple's review; on approval click Release This Version, then put the App Store link in README, release notes
+  and `docs/INSTALL_IPHONE.md`; the regular `ios.yml` (sideload IPA) still builds with the runner's default Xcode.
+
 ### 2026-11-29 (evening): README update, TacoGuard handover, C++ runtime in the friend's copy
 - **README** (ed92014): orange "download v1.0" badge (shields.io, latest release), a "Tested on" table (iPhone 11,
   Samsung S20+, Android 14 emulator), `docs/images/window-android.png` (pretend engine + test picture with the

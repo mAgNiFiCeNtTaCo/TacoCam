@@ -43,10 +43,18 @@ explain in plain words and finish jobs end to end.
   `python pc/tools/make_shortcuts.py` (carry AppUserModelID TacoCam.PC). Tests: `python -m pytest pc/tests -q`.
 - iPhone build: push `ios/` to `main` (public repo mAgNiFiCeNtTaCo/TacoCam, push allowed), `gh run watch <id>`,
   `gh run download <id> -n TacoCam-ipa -D dist`.
-- Install on the phone: iloader (`Downloads\iloader`), Import IPA. Sideloadly login is broken (-80046).
+- App Store / TestFlight (since 2026-12-29, Apple Developer account): bump `MARKETING_VERSION` in `ios/project.yml`
+  for a new store version, push, then `gh workflow run ios-appstore.yml` (signs with the API key secrets, uploads;
+  build number = run number.attempt). It reaches the user's phone through TestFlight (tester group "Me").
+  Store screenshots: `gh workflow run ios-screenshots.yml`, download artifact `appstore-ui`, then
+  `python ios/tools/appstore_shots.py <ui> <wide.png> <close.png> dist/appstore` (1206x2622). Listing text:
+  `docs/appstore/LISTING.md`; privacy policy `PRIVACY.md`.
+- Old way (sideload): iloader (`Downloads\iloader`), Import IPA. Sideloadly login is broken (-80046).
 
 ## Rules
 - Never read `%APPDATA%\obs-studio\basic\profiles\*\service.json` (Whatnot bearer token).
+- App Store Connect API key: `D:\DevTools\AuthKey_<id>.p8` + repository secrets APPLE_TEAM_ID, ASC_KEY_ID,
+  ASC_ISSUER_ID, ASC_KEY_P8 (secret: never open, print or commit the .p8).
 - Android release key: `D:\DevTools\tacocam-release.jks` + `tacocam-keystore.properties` (secrets: never open, print
   or commit; the build reads them through `TACOCAM_KEYSTORE`). Losing them means updates won't install over a
   friend's copy.
@@ -77,6 +85,9 @@ explain in plain words and finish jobs end to end.
   own camera: `pickWide()` switches below 1x. If the phone flaps or drops right after connecting: another
   program's adb (Iriun Webcam) or the cable (`adb pull` of a big file shows it); adb log in `%TEMP%\adb*.log`.
   Inno: code that runs in silent installs uses SuppressibleMsgBox (MsgBox ignores /SUPPRESSMSGBOXES).
+- GitHub Macs: `macos-15` (Apple-chip) often wasn't available (15 min, "not acquired by Runner"); the App Store
+  workflows use `macos-15-intel` and the newest Xcode there (Apple needs Xcode 26+, 27 from April 2027).
+  `DemoMode.swift` and its hooks compile only for the simulator: keep them inside `#if targetEnvironment(simulator)`.
 - The friend's copy must carry every Microsoft C++ runtime DLL its modules import (pyvirtualcam needs MSVCP140.dll):
   `build_portable.add_cpp_runtime` / `missing_cpp_runtime` read the import tables; tests on this PC can't show a
   gap because System32 has the runtime.
