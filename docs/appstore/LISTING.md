@@ -59,10 +59,32 @@ webcam,obs,usb,stream,streaming,camera,pc,windows,ultra wide,live,virtual camera
 
 ## Notes for Apple's reviewer
 
-Taco Cam is the phone half of a webcam app: it sends the iPhone's camera picture over the USB cable to a free Windows program, which gives OBS Studio (and other webcam programs) a camera called "Taco Cam".
+Apple asked for this on 2026-12-29 (Guideline 2.1, Information Needed). The same text goes in the reply to App Review and in App Review Information > Notes.
 
-Without a PC, the app opens to the camera picture and shows that it is waiting for a PC; the lens buttons, Settings and Dim mode work on the phone itself. A video of it working with a PC (the Taco Cam window controlling the iPhone's zoom over USB) is attached.
+Thank you for reviewing Taco Cam. Here is the information you asked for. A screen recording made on an iPhone 17 Pro Max is attached.
 
-The Windows program is free and open source: https://github.com/mAgNiFiCeNtTaCo/TacoCam/releases/latest
+1. Screen recording
+It starts on the Home Screen and opens Taco Cam, then connects to a Windows PC over the USB cable. It shows the lens buttons, the zoom changing from the PC, Settings and Dim mode. The app has no accounts, no user-generated content and nothing to buy, so there is none of that to show.
 
-No sign-in. The app never connects to the internet; Wi-Fi connections are off by default and need a pairing code.
+2. Purpose and audience
+Taco Cam turns an iPhone into a USB webcam for a Windows PC. It is for people who stream live with OBS Studio, such as live sellers who open trading cards on stream. They need one camera that shows the whole table at 0.5x and then zooms in close on a single card. An iPhone camera is far better than most webcams, and other iPhone webcam apps don't offer the 0.5x ultra-wide lens. The app is free.
+
+3. Setting it up
+- On a Windows 10 or 11 PC, install the free Taco Cam program for Windows (TacoCam-Setup-1.0.exe): https://github.com/mAgNiFiCeNtTaCo/TacoCam/releases/latest
+- Install Apple's free "Apple Devices" app from the Microsoft Store, so Windows can talk to the iPhone over USB.
+- Open Taco Cam on the PC and on the iPhone, plug the iPhone into the PC with its USB cable, and tap Trust if the iPhone asks.
+- The iPhone's picture appears in the Taco Cam window on the PC. From there you can zoom from 0.5x up, click the picture to focus, and set exposure, white balance and the torch.
+- In OBS Studio, add a "Video Capture Device" and pick the camera called "Taco Cam".
+No login or sample files are needed. Without a PC, the app opens to the camera picture and says to plug into the PC; the lens buttons, Settings and Dim mode still work on the phone.
+
+4. External services
+None. The app uses no servers, accounts, analytics, ads, payments or AI services, and it never connects to the internet. The picture goes only to the user's own PC: over the USB cable (through Apple's Apple Mobile Device Service on Windows), or over the home Wi-Fi if the user turns on "Allow Wi-Fi connections" and types the pairing code into the PC program. Wi-Fi is off by default. The Windows program is open source (MIT license) on GitHub.
+
+5. Regional differences
+None. The app works the same in every region. Its text is in English.
+
+6. Regulated industry or third-party material
+Neither applies. The app shows only the user's own camera picture and contains no third-party content.
+
+7. In-App Purchase
+None. The app is free, with no In-App Purchases, subscriptions or ads.
